@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ActivityIndicator, Alert, Image, KeyboardTypeOptions, Modal, NativeModules, Pressable, ReturnKeyTypeOptions, ScrollView, StyleSheet, Text, TextInput, View, ViewStyle } from 'react-native';
+import { ActivityIndicator, Alert, Image, KeyboardTypeOptions, Modal, NativeModules, Platform, Pressable, ReturnKeyTypeOptions, ScrollView, StyleSheet, Text, TextInput, View, ViewStyle } from 'react-native';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
 import { showError } from '../notify';
 import DateTimePicker from '@react-native-community/datetimepicker';
@@ -226,16 +226,51 @@ export function Select({
 }
 
 // `future` = pick upcoming dates (delivery); default allows only today and earlier (bills, purchases).
+// Android: the system date dialog. iOS has no dialog (the picker draws in place and reports every scroll),
+// so there it is a calendar in a bottom sheet with Cancel / Done.
 export function DateField({ label, required, error, style, value, onChange, future }: Common & { value: string | null; onChange: (iso: string) => void; future?: boolean }) {
   const [open, setOpen] = useState(false);
+  const [draft, setDraft] = useState(new Date());
+  const show = () => {
+    setDraft(value ? new Date(value) : new Date());
+    setOpen(true);
+  };
   return (
     <View style={[s.field, style]}>
       <Label text={label} required={required} />
-      <Pressable style={[s.box, error && s.err]} onPress={() => setOpen(true)} accessibilityRole="button" accessibilityLabel={label}>
+      <Pressable style={[s.box, error && s.err]} onPress={show} accessibilityRole="button" accessibilityLabel={label}>
         <Text style={[s.value, !value && s.placeholder]}>{value ? fmtDate(value) : 'Select date'}</Text>
         <Calendar width={20} height={20} />
       </Pressable>
-      {open && (
+      {Platform.OS === 'ios' ? (
+        <Sheet visible={open} onClose={() => setOpen(false)}>
+          <View style={s.dateBar}>
+            <Pressable onPress={() => setOpen(false)} hitSlop={10} accessibilityRole="button">
+              <Text style={s.dateCancel}>Cancel</Text>
+            </Pressable>
+            <Text style={s.sheetTitle}>{label || 'Select date'}</Text>
+            <Pressable
+              onPress={() => {
+                setOpen(false);
+                onChange(draft.toISOString());
+              }}
+              hitSlop={10}
+              accessibilityRole="button">
+              <Text style={s.dateDone}>Done</Text>
+            </Pressable>
+          </View>
+          <DateTimePicker
+            value={draft}
+            mode="date"
+            display="inline"
+            themeVariant="light"
+            accentColor={colors.primary}
+            minimumDate={future ? new Date() : undefined}
+            maximumDate={future ? undefined : new Date()}
+            onChange={(_, d) => d && setDraft(d)}
+          />
+        </Sheet>
+      ) : open && (
         <DateTimePicker
           value={value ? new Date(value) : new Date()}
           mode="date"
@@ -477,6 +512,9 @@ const s = StyleSheet.create({
   addBtn: { height: 46, paddingHorizontal: 18, borderRadius: 8, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' },
   addBtnText: { color: colors.white, fontSize: 14, fontWeight: '700' },
   sheetTitle: { fontSize: 18, fontWeight: '700', color: colors.refInk },
+  dateBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 },
+  dateCancel: { fontSize: 16, color: colors.gray },
+  dateDone: { fontSize: 16, fontWeight: '700', color: colors.primary },
   sheetEmpty: { fontSize: 14, color: colors.gray, paddingVertical: 24, textAlign: 'center' },
   sheetOption: { minHeight: 52, flexDirection: 'row', alignItems: 'center', borderBottomWidth: 1, borderBottomColor: colors.divider },
   sheetOptionText: { flex: 1, fontSize: 16, color: colors.refInk },

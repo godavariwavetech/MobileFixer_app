@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, NativeModules, Platform, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, NativeModules, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStack } from '../../../App';
 import { createInvoice, getInvoice, getMe, getShop, InvoiceInput, Shop } from '../../api';
@@ -41,7 +41,7 @@ export function draftToInput(d: InvoiceDraft): InvoiceInput {
   };
 }
 
-// Android print dialog and PDF share (android/.../PrinterModule.kt): pick a printer, "Save as PDF", or share A4 PDF.
+// Print dialog and PDF share (android/.../PrinterModule.kt, ios/MobileFixer/PrinterModule.m): pick a printer, or share an A4 PDF.
 const printer:
   | {
       printHtml(html: string, job: string): Promise<void>;
@@ -108,7 +108,7 @@ export function InvoicePreviewScreen({ navigation, route }: Props) {
   };
 
   const share = async () => {
-    if (Platform.OS === 'android' && printer?.shareHtml) {
+    if (printer?.shareHtml) {
       setSharing(true);
       try {
         const logo = shop.logo ? await dataUri(shop.logo.uri).catch(() => null) : null;
@@ -238,7 +238,7 @@ export function InvoicePreviewScreen({ navigation, route }: Props) {
         </View>
 
         <View style={{ flexDirection: 'row', gap: 12 }}>
-          {Platform.OS === 'android' && printer && (
+          {printer && (
             <Button
               kind="outline"
               small
