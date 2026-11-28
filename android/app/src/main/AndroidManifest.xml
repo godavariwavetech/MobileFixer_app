@@ -1,6 +1,11 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
+    <!-- Portrait lock (set by a library) must not hide the app from tablets / Chromebooks on Play. -->
+    <uses-feature android:name="android.hardware.screen.portrait" android:required="false" />
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.USE_BIOMETRIC" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.READ_CONTACTS" />
 
     <application
       android:name=".MainApplication"
@@ -11,6 +16,12 @@
       android:theme="@style/AppTheme"
       android:usesCleartextTraffic="${usesCleartextTraffic}"
       android:supportsRtl="true">
+      <!-- Download the barcode scanner UI at install time, not on first scan. -->
+      <meta-data android:name="com.google.mlkit.vision.DEPENDENCIES" android:value="barcode_ui" />
+      <!-- Chat push notifications: Android channel "chat_alert" (made in PushModule.kt) and the brand colour. -->
+      <meta-data android:name="com.google.firebase.messaging.default_notification_channel_id" android:value="chat_alert" />
+      <meta-data android:name="com.google.firebase.messaging.default_notification_color" android:resource="@color/push" />
+      <meta-data android:name="com.google.firebase.messaging.default_notification_icon" android:resource="@drawable/ic_push" />
       <activity
         android:name=".MainActivity"
         android:label="@string/app_name"
@@ -22,6 +33,21 @@
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />
         </intent-filter>
+        <!-- "Back to Mobile Fixer" on the payment result page. -->
+        <intent-filter>
+            <action android:name="android.intent.action.VIEW" />
+            <category android:name="android.intent.category.DEFAULT" />
+            <category android:name="android.intent.category.BROWSABLE" />
+            <data android:scheme="mobilefixer" android:host="wallet" />
+        </intent-filter>
       </activity>
+      <!-- Lets the camera app write the photo for CameraModule. -->
+      <provider
+        android:name="androidx.core.content.FileProvider"
+        android:authorities="${applicationId}.fileprovider"
+        android:exported="false"
+        android:grantUriPermissions="true">
+        <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/file_paths" />
+      </provider>
     </application>
 </manifest>

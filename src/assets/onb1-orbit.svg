@@ -1,0 +1,6 @@
+<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="300" height="266" viewBox="0 0 300 266" fill="none" xmlns="http://www.w3.org/2000/svg">
+<mask id="stroke0_0_61" fill="white">
+<path d="M300 133C300 206.454 232.843 266 150 266C67.1573 266 0 206.454 0 133C0 59.5461 67.1573 0 150 0C232.843 0 300 59.5461 300 133Z"/>
+</mask>
+<path id="Orbit" d="M300 133C300 206.454 232.843 266 150 266C67.1573 266 0 206.454 0 133C0 59.5461 67.1573 0 150 0C232.843 0 300 59.5461 300 133Z" stroke-width="3" stroke="white" mask="url(#stroke0_0_61)"/>
+</svg>

@@ -1,6 +1,7 @@
 apply plugin: "com.android.application"
 apply plugin: "org.jetbrains.kotlin.android"
 apply plugin: "com.facebook.react"
+apply plugin: "com.google.gms.google-services"
 
 /**
  * This is the configuration block to customize your React Native Android app.
@@ -79,11 +80,11 @@ android {
 
     namespace "com.mobilefixer"
     defaultConfig {
-        applicationId "com.mobilefixer"
+        applicationId "com.nine2nine.mobilefixer" // same as the old Play listing
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 1
-        versionName "1.0"
+        versionCode 37
+        versionName "2.0.3"
     }
     signingConfigs {
         debug {
@@ -92,15 +93,23 @@ android {
             keyAlias 'androiddebugkey'
             keyPassword 'android'
         }
+        // Release key: passwords live in ~/.gradle/gradle.properties (never in the repo). Keep the keystore + passwords
+        // backed up. Play upload key = nine2nine-upload.jks (old developer's, SHA-1 B2:FC:A3:16…); every Play update must use it.
+        release {
+            if (project.hasProperty('MOBILEFIXER_UPLOAD_STORE_FILE')) {
+                storeFile file(MOBILEFIXER_UPLOAD_STORE_FILE)
+                storePassword MOBILEFIXER_UPLOAD_STORE_PASSWORD
+                keyAlias MOBILEFIXER_UPLOAD_KEY_ALIAS
+                keyPassword MOBILEFIXER_UPLOAD_KEY_PASSWORD
+            }
+        }
     }
     buildTypes {
         debug {
             signingConfig signingConfigs.debug
         }
         release {
-            // Caution! In production, you need to generate your own keystore file.
-            // see https://reactnative.dev/docs/signed-apk-android.
-            signingConfig signingConfigs.debug
+            signingConfig project.hasProperty('MOBILEFIXER_UPLOAD_STORE_FILE') ? signingConfigs.release : signingConfigs.debug
             minifyEnabled enableProguardInReleaseBuilds
             proguardFiles getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro"
         }
@@ -110,6 +119,8 @@ android {
 dependencies {
     // The version of react-native is set by the React Native Gradle Plugin
     implementation("com.facebook.react:react-android")
+    implementation("com.google.android.gms:play-services-code-scanner:16.1.0") // IMEI barcode scanner (ScannerModule.kt)
+    implementation("com.google.firebase:firebase-messaging:24.1.0") // chat push notifications (PushModule.kt)
 
     if (hermesEnabled.toBoolean()) {
         implementation("com.facebook.react:hermes-android")

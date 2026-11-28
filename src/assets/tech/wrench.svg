@@ -1,0 +1,10 @@
+<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="20" height="20" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="icon/wrench" clip-path="url(#clip0_0_10)">
+<path id="Vector" d="M18.9167 15.8333L11.3333 8.25C12.0833 6.33333 11.6667 4.08333 10.0833 2.5C8.41667 0.833333 5.91667 0.5 3.91667 1.41667L7.5 5L5 7.5L1.33333 3.91667C0.333333 5.91667 0.75 8.41667 2.41667 10.0833C4 11.6667 6.25 12.0833 8.16667 11.3333L15.75 18.9167C16.0833 19.25 16.5833 19.25 16.9167 18.9167L18.8333 17C19.25 16.6667 19.25 16.0833 18.9167 15.8333Z" fill="#2F5DDC"/>
+</g>
+<defs>
+<clipPath id="clip0_0_10">
+<rect width="20" height="20" fill="white"/>
+</clipPath>
+</defs>
+</svg>

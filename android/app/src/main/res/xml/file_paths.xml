@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Camera photos (CameraModule) are written here before upload. -->
+<paths>
+  <cache-path name="camera" path="camera/" />
+  <!-- Bills, slips and stickers made for sharing (PrinterModule.shareHtml). -->
+  <cache-path name="share" path="share/" />
+</paths>
