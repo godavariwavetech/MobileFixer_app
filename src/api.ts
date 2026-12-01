@@ -862,3 +862,57 @@ export const markFinanceReceived = async (id: string) => void (await api('POST',
 
 // POST /job-sheets/:id/whatsapp  (job sheet to the customer from the Mobile Fixer number, ₹1 from the m wallet)
 export const sendJobWhatsapp = (id: string) => api<{ sent: boolean; price: number; balance: number }>('POST', `/job-sheets/${id}/whatsapp`);
+
+// ---------- Damage Care (Mobile Fixer's own phone protection; server /api/dc/*) ----------
+
+export type DcPlan = {
+  id: string; kind: 'monthly' | 'band'; name: string; price: number | null; phones: number | null; days: number | null;
+  price1y: number | null; price2y: number | null; minPrice: number; maxPrice: number; referral: { type: 'percent' | 'flat'; value: number };
+};
+export type DcPurchase = {
+  id: string; kind: 'monthly' | 'band'; planName: string; years: number | null; amount: number;
+  creditsTotal: number; creditsUsed: number; minPrice: number; maxPrice: number; validFrom: string; validTo: string | null;
+};
+export type DcState = 'pending' | 'rejected' | 'waiting' | 'eligible' | 'claimed' | 'expired';
+export type DcDevice = {
+  id: string; regNo: string; status: 'pending' | 'approved' | 'rejected'; state: DcState;
+  customer: { name: string; phone: string; email: string; address: string };
+  brand: string; model: string; imei1: string; imei2: string; ramStorage: string; price: number; voucherNo: string; planName: string;
+  docs: { imei: Attachment | null; invoice: Attachment | null; voucher: Attachment | null };
+  registeredAt: string; approvedAt: string | null; coverStart: string; coverEnd: string; rejectReason: string;
+  claim: { id: string; claimNo: string; status: DcClaim['status'] } | null;
+  verifyUrl: string | null; // relative to SERVER, approved phones only
+};
+export type DcDamage = 'screen' | 'display' | 'touch' | 'water' | 'motherboard' | 'other';
+export type DcClaim = {
+  id: string; claimNo: string; status: 'pending' | 'approved' | 'paid' | 'rejected';
+  device: { id: string; regNo: string; brand: string; model: string; imei1: string; price: number; customer: { name: string; phone: string }; coverStart: string; coverEnd: string };
+  damageType: DcDamage; damageOther: string; damageDate: string; description: string;
+  parts: number; gst: number; service: number; total: number; suggested: number; suggestedPct: number;
+  approvedAmount: number | null; rejectReason: string; paidRef: string; paidAt: string | null;
+  docs: { photo: Attachment | null; bill: Attachment | null; invoice: Attachment | null; receipt: Attachment | null };
+  createdAt: string;
+};
+export type DcSummary = { devices: number; pending: number; approved: number; claims: number; active: DcPurchase | null; recent: DcDevice[] };
+export type DcPlans = { monthly: DcPlan[]; bands: DcPlan[]; active: DcPurchase | null; unusedBands: DcPurchase[]; balance: number };
+export type DcDeviceInput = {
+  purchaseId?: string; mobileId?: string; customer: DcDevice['customer']; brand: string; model: string; imei1: string; imei2: string;
+  ramStorage: string; price: number; voucherNo: string; docs: { imei?: Attachment; invoice?: Attachment; voucher?: Attachment };
+};
+export type DcClaimInput = {
+  deviceId: string; damageType: DcDamage; damageOther: string; damageDate: string; description: string; parts: number; gst: number; service: number;
+  docs: { photo?: Attachment; bill?: Attachment; invoice?: Attachment; receipt?: Attachment };
+};
+
+export const getDcPlans = () => api<DcPlans>('GET', '/dc/plans');
+// 402 { message, shortfall } when the m wallet is short (ApiError.status 402).
+export const buyDcPlan = (planId: string, years?: 1 | 2) => api<{ purchase: DcPurchase; balance: number }>('POST', '/dc/purchases', { planId, years });
+export const getDcSummary = () => api<DcSummary>('GET', '/dc/summary');
+export const checkDcImei = (imei: string) => api<{ available: boolean }>('GET', `/dc/imei/${imei}`);
+export const registerDcDevice = async (d: DcDeviceInput) => api<DcDevice>('POST', '/dc/devices', { ...d, docs: await uploadAll(d.docs) });
+export const getDcDevices = (status = 'all', q = '') => api<DcDevice[]>('GET', `/dc/devices${qs({ status, q })}`);
+export const getDcDevice = (id: string) => api<DcDevice>('GET', `/dc/devices/${id}`);
+export const getDcClaimable = () => api<DcDevice[]>('GET', '/dc/claimable');
+export const fileDcClaim = async (c: DcClaimInput) => api<DcClaim>('POST', '/dc/claims', { ...c, docs: await uploadAll(c.docs) });
+export const getDcClaims = () => api<DcClaim[]>('GET', '/dc/claims');
+export const getDcClaim = (id: string) => api<DcClaim>('GET', `/dc/claims/${id}`);
