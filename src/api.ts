@@ -894,7 +894,7 @@ export type DcClaim = {
   createdAt: string;
 };
 export type DcSummary = { devices: number; pending: number; approved: number; claims: number; active: DcPurchase | null; recent: DcDevice[] };
-export type DcPlans = { monthly: DcPlan[]; bands: DcPlan[]; active: DcPurchase | null; unusedBands: DcPurchase[]; balance: number };
+export type DcPlans = { monthly: DcPlan[]; bands: DcPlan[]; active: DcPurchase | null; unusedBands: DcPurchase[]; balance: number; minTopup: number };
 export type DcDeviceInput = {
   purchaseId?: string; mobileId?: string; customer: DcDevice['customer']; brand: string; model: string; imei1: string; imei2: string;
   ramStorage: string; price: number; voucherNo: string; docs: { imei?: Attachment; invoice?: Attachment; voucher?: Attachment };

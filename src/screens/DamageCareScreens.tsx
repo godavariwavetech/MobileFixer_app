@@ -13,7 +13,7 @@ import { Button } from '../components/Button';
 import { knownCustomer } from '../components/customers';
 import { DateField, DocRow, Field, Section, Select } from '../components/form';
 import { BackHeader, Badge, Chips, Sheet } from '../components/ui';
-import { certificateHtml, DAMAGE_TYPES, damageLabel, eligibilityText, NO_THEFT } from '../damagecare';
+import { certificateHtml, DAMAGE_TYPES, damageLabel, eligibilityText, localYmd, NO_THEFT, topUpAmount } from '../damagecare';
 import { fmtDate, inr } from '../format';
 import { ApiError, SERVER, src } from '../http';
 import { showError, showMissing, showSuccess } from '../notify';
@@ -120,34 +120,50 @@ export function DcPlansScreen({ navigation }: P<'DcPlans'>) {
   const [p, setP] = useState<DcPlans>();
   const [years, setYears] = useState<Record<string, 1 | 2>>({});
   const [busy, setBusy] = useState('');
-  const load = useCallback(() => void getDcPlans().then(setP).catch(e => showError(e, 'Could not load plans')), []);
+  // Chosen while the wallet was short: after the top-up, coming back here completes it once.
+  const pending = useRef<{ plan: DcPlan; years?: 1 | 2 } | null>(null);
+  const priceOf = (plan: DcPlan, y?: 1 | 2) => (plan.kind === 'monthly' ? plan.price! : y === 2 ? plan.price2y! : plan.price1y!);
+
+  const pay = async (plan: DcPlan, y?: 1 | 2) => {
+    setBusy(plan.id);
+    try {
+      await buyDcPlan(plan.id, y);
+      showSuccess('Done', plan.kind === 'monthly' ? `${plan.name} is active. You can register phones now.` : 'Paid. Register the phone now or later from this page.');
+      getDcPlans().then(setP).catch(() => {});
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 402) {
+        const r = await getDcPlans().catch(() => p);
+        const amount = topUpAmount(priceOf(plan, y) - (r?.balance ?? 0), r?.minTopup ?? 1000);
+        Alert.alert('Not enough balance', `${e.message}\nTop up ${inr(amount)} and this purchase completes when you come back.`, [
+          { text: 'Cancel', style: 'cancel' },
+          { text: `Top up ${inr(amount)}`, onPress: () => { pending.current = { plan, years: y }; navigation.navigate('MWallet', { amount }); } },
+        ]);
+      } else showError(e, 'Could not buy');
+    } finally {
+      setBusy('');
+    }
+  };
+
+  const load = useCallback(() => {
+    getDcPlans()
+      .then(r => {
+        setP(r);
+        const w = pending.current;
+        if (w && r.balance >= priceOf(w.plan, w.years)) {
+          pending.current = null; // once
+          pay(w.plan, w.years);
+        }
+      })
+      .catch(e => showError(e, 'Could not load plans'));
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useFocusEffect(load);
 
   const buy = (plan: DcPlan, y?: 1 | 2) => {
-    const price = plan.kind === 'monthly' ? plan.price! : y === 2 ? plan.price2y! : plan.price1y!;
+    const price = priceOf(plan, y);
     const what = plan.kind === 'monthly' ? `${plan.name}: ${plan.phones} phones, ${plan.days} days` : `${plan.name} (${y} year${y === 2 ? 's' : ''})`;
     Alert.alert('Buy from m wallet?', `${what}\nPrice ${inr(price)} · Balance ${inr(p!.balance)}`, [
       { text: 'Cancel', style: 'cancel' },
-      {
-        text: `Pay ${inr(price)}`,
-        onPress: async () => {
-          setBusy(plan.id);
-          try {
-            await buyDcPlan(plan.id, y);
-            showSuccess('Done', plan.kind === 'monthly' ? `${plan.name} is active. You can register phones now.` : 'Paid. Register the phone now or later from this page.');
-            load();
-          } catch (e) {
-            if (e instanceof ApiError && e.status === 402)
-              Alert.alert('Not enough balance', `${e.message}\nTop up your m wallet, then come back and buy.`, [
-                { text: 'Cancel', style: 'cancel' },
-                { text: 'Top up', onPress: () => navigation.navigate('MWallet') },
-              ]);
-            else showError(e, 'Could not buy');
-          } finally {
-            setBusy('');
-          }
-        },
-      },
+      { text: `Pay ${inr(price)}`, onPress: () => pay(plan, y) },
     ]);
   };
 
@@ -547,7 +563,7 @@ export function DcClaimNewScreen({ navigation }: P<'DcClaimNew'>) {
     setBusy(true);
     try {
       const c = await fileDcClaim({
-        deviceId: d!.id, damageType: type, damageOther: other, damageDate: new Date(date!).toISOString().slice(0, 10), description: desc,
+        deviceId: d!.id, damageType: type, damageOther: other, damageDate: localYmd(date!), description: desc,
         parts: Number(cost.parts) || 0, gst: Number(cost.gst) || 0, service: Number(cost.service) || 0, docs,
       });
       showSuccess('Claim sent for review', `${c.claimNo}. Mobile Fixer will check it and confirm the payout.`);

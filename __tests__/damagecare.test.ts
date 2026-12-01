@@ -1,4 +1,4 @@
-import { certificateHtml, eligibilityText } from '../src/damagecare';
+import { certificateHtml, eligibilityText, localYmd, topUpAmount } from '../src/damagecare';
 import type { DcDevice, Shop } from '../src/api';
 
 const now = new Date('2026-06-01T06:00:00Z');
@@ -31,4 +31,14 @@ test('certificate has the registration, IMEI, cover dates and the no-theft line,
   expect(html).toContain('https://api.mobilefixer.in/dc/1-abcdefabcdef');
   expect(html).toContain('Ravi &lt;b&gt;Kumar&lt;/b&gt;');
   expect(html).not.toContain('<b>Kumar</b>');
+});
+
+test('claim date is the calendar day the user picked on the phone, not the UTC day', () => {
+  const picked = new Date(2026, 10, 21, 1, 30); // 21 Nov, 01:30 phone time
+  expect(localYmd(picked.toISOString())).toBe('2026-11-21');
+});
+
+test('top-up amount is the shortfall, but never below the minimum top-up', () => {
+  expect(topUpAmount(500, 1000)).toBe(1000);
+  expect(topUpAmount(2600, 1000)).toBe(2600);
 });

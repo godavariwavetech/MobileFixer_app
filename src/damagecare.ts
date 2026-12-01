@@ -15,6 +15,15 @@ export const DAMAGE_TYPES: { key: DcDamage; label: string }[] = [
 ];
 export const damageLabel = (k: DcDamage, other = '') => (k === 'other' && other ? other : DAMAGE_TYPES.find(d => d.key === k)?.label ?? k);
 
+// The calendar day the user picked on the phone ('YYYY-MM-DD' in phone time; toISOString would give the UTC day).
+// Top-up for a short m wallet: what's missing, but at least the minimum top-up.
+export const topUpAmount = (shortfall: number, min: number) => Math.max(shortfall, min);
+
+export const localYmd = (iso: string) => {
+  const d = new Date(iso);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
+
 const daysLeft = (iso: string, now: Date) => Math.max(0, Math.ceil((new Date(iso).getTime() - now.getTime()) / 864e5));
 
 // One line under each phone: can it claim, and until when.

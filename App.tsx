@@ -104,7 +104,7 @@ export type RootStack = {
   Profile: undefined;
   Catalog: undefined;
   CatalogItem: { id: string };
-  MWallet: { wallet?: 'rc' } | undefined;
+  MWallet: { wallet?: 'rc'; amount?: number } | undefined; // amount: prefilled top-up (Damage Care short wallet)
   ManualInvoice: undefined;
   QuickBill: undefined;
   Purchases: undefined;
