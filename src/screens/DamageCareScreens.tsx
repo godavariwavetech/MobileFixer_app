@@ -444,10 +444,15 @@ export function DcDevicesScreen({ navigation, route }: P<'DcDevices'>) {
     getDcDevices(tab, q.trim())
       .then(r => {
         setList(r);
-        if (route.params?.id) setOpen(o => o ?? r.find(d => d.id === route.params?.id));
+        // Opened for one phone (after Register / from Home): show it once, then forget it so tabs and reloads don't reopen it.
+        const id = route.params?.id;
+        if (id) {
+          setOpen(r.find(d => d.id === id));
+          navigation.setParams({ id: undefined });
+        }
       })
       .catch(e => showError(e, 'Could not load phones'));
-  }, [tab, q, route.params?.id]);
+  }, [tab, q, route.params?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   useFocusEffect(load);
   return (
     <View style={s.screen}>
