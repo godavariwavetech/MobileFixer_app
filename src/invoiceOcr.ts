@@ -4,6 +4,8 @@
 export type InvoiceFields = Partial<{ name: string; phone: string; brand: string; model: string; imei1: string; imei2: string; ramStorage: string; price: number }>;
 
 const NAME = /(?:customer\s*name|customer|buyer\s*name|buyer|bill\s*to|name)\s*[:.\-]?\s*([A-Za-z][A-Za-z .]{1,40}?)(?=\s{2,}|\s+(?:contact|mobile|mob|ph|phone|cell)\b|\s*\+91|\s*$)/i;
+// A label alone on its line ("BILL TO"): the name is on the next line (column layouts).
+const NAME_LABEL = /^(?:customer\s*name|customer|buyer\s*name|buyer|bill\s*to|name)\s*[:.\-]?$/i;
 const TOTALS = [/grand\s*total/i, /total\s*amount/i, /net\s*(?:amount|payable)/i, /\btotal\b/i];
 const MONEY = /(\d{1,3}(?:,\d{2,3})+|\d+)(?:\.\d{1,2})?/g;
 const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -13,8 +15,12 @@ export function parseInvoice(text: string, brands: string[]): InvoiceFields {
   const out: InvoiceFields = {};
 
   // Customer name, and the line it's on (the customer's mobile is on or after it; the shop's is in the header above).
-  const nameAt = lines.findIndex(l => NAME.test(l));
+  var nameAt = lines.findIndex(l => NAME.test(l));
   if (nameAt >= 0) out.name = NAME.exec(lines[nameAt])![1].trim();
+  else {
+    const at = lines.findIndex((l, i) => NAME_LABEL.test(l) && /^[A-Za-z][A-Za-z .]{1,40}$/.test(lines[i + 1] || ''));
+    if (at >= 0) [nameAt, out.name] = [at + 1, lines[at + 1].trim()];
+  }
 
   // 10-digit Indian mobiles ("98765 43210", "+91-9123456780"), not inside longer numbers such as IMEIs.
   const phones = lines.flatMap((l, i) => {
@@ -42,6 +48,8 @@ export function parseInvoice(text: string, brands: string[]): InvoiceFields {
       break;
     }
   }
+  // Brand alone (model text lost in a column layout): still worth filling.
+  if (!out.brand) out.brand = brands.find(x => lines.some(l => l.toLowerCase() === x.toLowerCase()));
 
   const ramRom = /(\d{1,2})\s*GB\s*[+/]\s*(\d{2,4})\s*(GB|TB)/i.exec(text) || /\b(\d{1,2})\s*\+\s*(\d{2,4})\b/.exec(text);
   const rom = /\b(\d{2,4})\s*(GB|TB)\b/i.exec(text);
@@ -56,6 +64,16 @@ export function parseInvoice(text: string, brands: string[]): InvoiceFields {
       out.price = amounts[amounts.length - 1];
       break;
     }
+  }
+  // No amount beside a total (column layout): the amount printed most often ("55,000" for rate, total, received).
+  if (!out.price) {
+    const seen = new Map<number, number>();
+    for (const m of text.matchAll(/(?<![\d,])(\d{1,3}(?:,\d{2,3})+)(?:\.\d{1,2})?(?![\d,])/g)) {
+      const n = Number(m[1].replace(/,/g, ''));
+      if (n >= 500) seen.set(n, (seen.get(n) ?? 0) + 1);
+    }
+    const best = [...seen].sort((a, b) => b[1] - a[1] || b[0] - a[0])[0];
+    if (best && best[1] > 1) out.price = best[0];
   }
   return out;
 }

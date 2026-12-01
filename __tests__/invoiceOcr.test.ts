@@ -44,3 +44,46 @@ test('Apple invoice: iPhone model, storage only, "Total Amount" line', () => {
 test('nothing recognisable: no fields', () => {
   expect(parseInvoice('blurry photo text', BRANDS)).toEqual({});
 });
+
+// Phone photo of a Mobile Fixer invoice preview: the reader returns the columns out of order,
+// the name sits on the line after "BILL TO", amounts are away from "Total Amount", and ₹ reads as "2" or "Z".
+const MF_PREVIEW = `TAX INVOICE
+Invoice No.
+INV-1011
+BILL TO
+Ramesh
+Nsp
+ITEMS
+Apple
+Narsapur
+Mobile: +91 9123456780
+8517
+NINE2NINE CELL CORNER
+Ph: 9848012345
+shop@example.com
+869673087755454 - H
+SUBTOTAL
+RATE TAX
+Total Amount (in words)
+Fifty Five Thousand Rupees
+55,000 18%
+Taxable Amount
+Total Amount
+Received Amount
+Balance Due
+Z 000
+55,000
+246,610
+Z4,195
+4,195
+55,000
+255,000`;
+
+test('Mobile Fixer invoice preview: name after BILL TO, customer mobile not the shop Ph, most repeated amount as price', () => {
+  const r = parseInvoice(MF_PREVIEW, BRANDS);
+  expect(r.name).toBe('Ramesh');
+  expect(r.phone).toBe('9123456780');
+  expect(r.brand).toBe('Apple');
+  expect(r.imei1).toBe('869673087755454');
+  expect(r.price).toBe(55000);
+});

@@ -290,7 +290,9 @@ export function DcRegisterScreen({ navigation, route }: P<'DcRegister'>) {
     if (!scanner) return;
     setScanning(true);
     try {
-      const r = parseInvoice(await scanner.readText(a.uri), brands);
+      const text = await scanner.readText(a.uri);
+      if (__DEV__) console.log('[invoice-ocr]', JSON.stringify(text)); // debug builds only: tune src/invoiceOcr.ts
+      const r = parseInvoice(text, brands);
       const got = Object.keys(r).length;
       setF(x => ({
         ...x,
