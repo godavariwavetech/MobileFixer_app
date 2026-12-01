@@ -120,6 +120,7 @@ dependencies {
     // The version of react-native is set by the React Native Gradle Plugin
     implementation("com.facebook.react:react-android")
     implementation("com.google.android.gms:play-services-code-scanner:16.1.0") // IMEI barcode scanner (ScannerModule.kt)
+    implementation("com.google.android.gms:play-services-mlkit-text-recognition:19.0.1") // invoice text, on-device (ScannerModule.readText)
     implementation("com.google.firebase:firebase-messaging:24.1.0") // chat push notifications (PushModule.kt)
 
     if (hermesEnabled.toBoolean()) {

@@ -11,16 +11,20 @@ import {
 } from '../api';
 import { Button } from '../components/Button';
 import { knownCustomer } from '../components/customers';
-import { DateField, DocRow, Field, Section, Select } from '../components/form';
+import { DateField, DocRow, Field, MediaPickerModal, Section, Select } from '../components/form';
+import { parseInvoice } from '../invoiceOcr';
 import { BackHeader, Badge, Chips, Sheet } from '../components/ui';
 import { certificateHtml, DAMAGE_TYPES, damageLabel, eligibilityText, localYmd, NO_THEFT, topUpAmount } from '../damagecare';
 import { fmtDate, inr } from '../format';
 import { ApiError, SERVER, src } from '../http';
 import { showError, showMissing, showSuccess } from '../notify';
 import { colors } from '../theme';
+import ScanWhite from '../assets/ic/scan-white.svg';
+import ListBlue from '../assets/ic/list-blue.svg';
 
 type P<K extends keyof RootStack> = NativeStackScreenProps<RootStack, K>;
 const printer: { shareHtml(html: string, widthPx: number, fileName: string, pdf: boolean): Promise<string> } | undefined = NativeModules.Printer;
+const scanner: { readText(uri: string): Promise<string> } | undefined = NativeModules.Scanner;
 const digits = (t: string) => t.replace(/\D/g, '');
 
 const STATE_BADGE: Record<DcDevice['state'], { label: string; bg: string; fg: string }> = {
@@ -278,6 +282,35 @@ export function DcRegisterScreen({ navigation, route }: P<'DcRegister'>) {
     if (i.imei1) onImei(i.imei1);
   };
 
+  // Scan invoice to auto-fill: the photo becomes the purchase invoice; found fields fill the empty ones.
+  const [scanning, setScanning] = useState(false);
+  const [scanPick, setScanPick] = useState(false);
+  const scanInvoice = async (a: Attachment) => {
+    setDocs(x => ({ ...x, invoice: a }));
+    if (!scanner) return;
+    setScanning(true);
+    try {
+      const r = parseInvoice(await scanner.readText(a.uri), brands);
+      const got = Object.keys(r).length;
+      setF(x => ({
+        ...x,
+        name: x.name || r.name || '',
+        phone: x.phone || r.phone || '',
+        brand: x.brand || r.brand || '',
+        model: x.model || r.model || '',
+        imei2: x.imei2 || r.imei2 || '',
+        ramStorage: x.ramStorage || r.ramStorage || '',
+        price: x.price || (r.price ? String(r.price) : ''),
+      }));
+      if (r.imei1 && !f.imei1) onImei(r.imei1);
+      Alert.alert(got ? `${got} of 8 details filled` : 'Could not read the invoice', got ? 'Please check every detail before submitting.' : 'Fill the form by hand. The photo is saved as the purchase invoice.');
+    } catch (e) {
+      showError(e, 'Could not read the invoice');
+    } finally {
+      setScanning(false);
+    }
+  };
+
   const price = Number(f.price) || 0;
   const submit = async () => {
     const bad = [
@@ -317,7 +350,14 @@ export function DcRegisterScreen({ navigation, route }: P<'DcRegister'>) {
           {cover ? <Text style={s.title}>{cover.label}</Text> : <Text style={[s.title, { color: '#b42318' }]}>No plan or paid phone. Tap to buy.</Text>}
           {cover && <Text style={s.muted}>Phones {inr(cover.min)} – {inr(cover.max)}{p.unusedBands.length > 0 ? ' · tap to change' : ''}</Text>}
         </Card>
-        <Button title="Fill from my sales" kind="outline" small onPress={() => setPick(true)} />
+        <Pressable style={[s.bigBtn, s.bigBtnOn]} onPress={() => setScanPick(true)} disabled={scanning} accessibilityRole="button">
+          {scanning ? <ActivityIndicator color={colors.white} /> : <ScanWhite width={20} height={20} />}
+          <Text style={[s.bigBtnText, { color: colors.white }]}>{scanning ? 'Reading invoice…' : 'Scan invoice to auto-fill'}</Text>
+        </Pressable>
+        <Pressable style={s.bigBtn} onPress={() => setPick(true)} accessibilityRole="button">
+          <ListBlue width={20} height={20} />
+          <Text style={s.bigBtnText}>Fill from my sales</Text>
+        </Pressable>
         <Section title="Customer">
           <Field label="Mobile" required value={f.phone} onChangeText={onPhone} keyboardType="phone-pad" maxLength={10} placeholder="10-digit mobile" />
           <Field label="Full name" required value={f.name} onChangeText={set('name')} />
@@ -345,6 +385,7 @@ export function DcRegisterScreen({ navigation, route }: P<'DcRegister'>) {
         <Text style={s.note}>{NO_THEFT}</Text>
       </ScrollView>
       <SalePicker visible={pick} onClose={() => setPick(false)} onPick={fromSale} />
+      <MediaPickerModal visible={scanPick} onClose={() => setScanPick(false)} onPick={scanInvoice} imagesOnly />
     </View>
   );
 }
@@ -646,4 +687,7 @@ const s = StyleSheet.create({
   search: { backgroundColor: colors.white, borderRadius: 10, borderWidth: 1, borderColor: colors.line, paddingHorizontal: 12, height: 44, fontSize: 15, color: colors.ink },
   pickRow: { paddingVertical: 10, borderBottomWidth: 0.5, borderColor: colors.line, gap: 2 },
   photo: { width: '100%', height: 200, borderRadius: 10, backgroundColor: '#eef0f4' },
+  bigBtn: { height: 48, borderRadius: 12, borderWidth: 1, borderColor: colors.primary, backgroundColor: colors.white, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10 },
+  bigBtnOn: { backgroundColor: colors.primary },
+  bigBtnText: { fontSize: 15, fontWeight: '600', color: colors.primary },
 });
