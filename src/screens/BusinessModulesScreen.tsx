@@ -17,7 +17,7 @@ export function BusinessModulesScreen({ navigation }: NativeStackScreenProps<Roo
     { label: 'RC WALLET', img: require('../assets/mod/rc-wallet.png'), onPress: () => navigation.navigate('MWallet', { wallet: 'rc' }) },
     { label: 'Documents', img: require('../assets/mod/documents.png') },
     { label: 'm BILL', img: require('../assets/home/billfree.png'), onPress: () => navigation.navigate('BillDashboard') },
-    { label: 'Insurance', img: require('../assets/home/insurance.png') },
+    { label: 'Insurance', img: require('../assets/home/insurance.png'), onPress: () => navigation.navigate('DcHome') },
     { label: 'Service Enquiries', img: require('../assets/mod/enquiries.png'), onPress: () => navigation.navigate('Enquiries') },
   ];
   const sales: GridItem[] = [

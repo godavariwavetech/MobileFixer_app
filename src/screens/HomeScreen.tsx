@@ -88,7 +88,7 @@ export function HomeScreen() {
             <View style={s.row}>
               <Tile title={'Sales\nDetails'} width={tile} img={require('../assets/home/sales.png')} onPress={() => navigation.navigate('SalesDetails')} />
               <Tile title="Catalog" width={tile} img={require('../assets/home/catalog.png')} onPress={() => navigation.navigate('Catalog')} />
-              <Tile title="Insurance" width={tile} img={require('../assets/home/insurance.png')} />
+              <Tile title="Insurance" width={tile} img={require('../assets/home/insurance.png')} onPress={() => navigation.navigate('DcHome')} />
             </View>
             <View style={s.row}>
               <Pressable style={[s.repair, { width: tile * 2 + 13 }]} onPress={() => navigation.navigate('Main', { screen: 'Repairs' })}>
