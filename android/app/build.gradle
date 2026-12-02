@@ -83,8 +83,8 @@ android {
         applicationId "com.nine2nine.mobilefixer" // same as the old Play listing
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 38
-        versionName "2.0.4"
+        versionCode 39
+        versionName "2.0.5"
     }
     signingConfigs {
         debug {
