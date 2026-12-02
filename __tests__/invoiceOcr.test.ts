@@ -97,3 +97,8 @@ test('a model from the shop brand list is found even when the brand is not print
 test('brand printed inside a line with no model number still fills the brand', () => {
   expect(parseInvoice('Item: Motorola smartphone black', BRANDS).brand).toBe('Motorola');
 });
+
+test('feature phone line "NOKIA 105 SINGLE SIM" fills brand and model', () => {
+  const r = parseInvoice('BILL TO\nRAJU KUMAR\nMobile: 9000000001\nITEMS\nNOKIA 105 SINGLE SIM\nIMEI NO: 359390264360340', [{ name: 'Nokia', models: [] }]);
+  expect([r.name, r.phone, r.brand, r.model]).toEqual(['RAJU KUMAR', '9000000001', 'Nokia', '105 SINGLE SIM']);
+});

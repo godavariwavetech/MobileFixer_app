@@ -7,7 +7,7 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStack } from '../../App';
 import {
   Attachment, buyDcPlan, checkDcImei, DcClaim, DcDamage, DcDevice, DcPlan, DcPlans, DcPurchase, DcSummary, fileDcClaim, getDcClaimable,
-  getDcClaims, getDcDevices, getDcPlans, getDcSummary, getMobileOptions, getShop, getStock, registerDcDevice, StockItem,
+  getDcClaims, getDcDevices, getDcPlans, getDcSummary, getMobileOptions, getRepairOptions, getShop, getStock, registerDcDevice, StockItem,
 } from '../api';
 import { Button } from '../components/Button';
 import { knownCustomer } from '../components/customers';
@@ -259,7 +259,10 @@ export function DcRegisterScreen({ navigation, route }: P<'DcRegister'>) {
         else if (r.active) setCover({ label: `${r.active.planName} · ${r.active.creditsTotal - r.active.creditsUsed} phones left`, min: r.active.minPrice, max: r.active.maxPrice });
       })
       .catch(e => showError(e, 'Could not load plans'));
-    getMobileOptions().then(o => setBrands(o.brands)).catch(() => {});
+    // Mobile options skip brands with no models (Nokia); repair options have every brand name.
+    Promise.all([getMobileOptions(), getRepairOptions().catch(() => ({ brands: [] as string[] }))])
+      .then(([o, r]) => setBrands([...o.brands, ...r.brands.filter(n => !o.brands.some(b => b.name.toLowerCase() === n.toLowerCase())).map(name => ({ name, models: [] }))].sort((x, y) => x.name.localeCompare(y.name))))
+      .catch(() => {});
   }, [route.params?.purchaseId]);
 
   const set = (k: keyof typeof EMPTY) => (v: string) => setF(x => ({ ...x, [k]: v }));
