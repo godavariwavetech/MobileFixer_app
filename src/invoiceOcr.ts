@@ -10,7 +10,8 @@ const TOTALS = [/grand\s*total/i, /total\s*amount/i, /net\s*(?:amount|payable)/i
 const MONEY = /(\d{1,3}(?:,\d{2,3})+|\d+)(?:\.\d{1,2})?/g;
 const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-export function parseInvoice(text: string, brands: string[]): InvoiceFields {
+export function parseInvoice(text: string, brandList: { name: string; models?: string[] }[]): InvoiceFields {
+  const brands = brandList.map(b => b.name);
   const lines = text.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
   const out: InvoiceFields = {};
 
@@ -34,8 +35,16 @@ export function parseInvoice(text: string, brands: string[]): InvoiceFields {
   if (imeis[0]) out.imei1 = imeis[0];
   if (imeis[1]) out.imei2 = imeis[1];
 
-  // Brand + model: the first line with a known brand followed by a model name that has a digit (T4 Lite 5G, iPhone 15).
-  for (const l of lines) {
+  // A model from the shop's brand list anywhere in the text, longest first ("Galaxy A15 5G" with no "Samsung" printed).
+  const flat = text.toLowerCase().replace(/\s+/g, ' ');
+  const known = brandList
+    .flatMap(b => (b.models ?? []).filter(m => m.length > 2).map(m => ({ b: b.name, m })))
+    .sort((x, y) => y.m.length - x.m.length)
+    .find(x => new RegExp(`(?<![a-z0-9])${esc(x.m.toLowerCase().replace(/\s+/g, ' '))}(?![a-z0-9])`).test(flat));
+  if (known) [out.brand, out.model] = [known.b, known.m];
+
+  // Else brand + model: the first line with a known brand followed by a model name that has a digit (T4 Lite 5G, iPhone 15).
+  if (!out.brand) for (const l of lines) {
     const b = brands.find(x => new RegExp(`\\b${esc(x)}\\b`, 'i').test(l));
     if (!b) continue;
     const model = l
@@ -49,7 +58,7 @@ export function parseInvoice(text: string, brands: string[]): InvoiceFields {
     }
   }
   // Brand alone (model text lost in a column layout): still worth filling.
-  if (!out.brand) out.brand = brands.find(x => lines.some(l => l.toLowerCase() === x.toLowerCase()));
+  if (!out.brand) out.brand = brands.find(x => new RegExp(`\\b${esc(x)}\\b`, 'i').test(text));
 
   const ramRom = /(\d{1,2})\s*GB\s*[+/]\s*(\d{2,4})\s*(GB|TB)/i.exec(text) || /\b(\d{1,2})\s*\+\s*(\d{2,4})\b/.exec(text);
   const rom = /\b(\d{2,4})\s*(GB|TB)\b/i.exec(text);

@@ -1,6 +1,6 @@
 import { parseInvoice } from '../src/invoiceOcr';
 
-const BRANDS = ['Apple', 'Samsung', 'Vivo', 'Oppo', 'Xiaomi', 'Redmi', 'Realme', 'OnePlus', 'Motorola'];
+const BRANDS = ['Apple', 'Samsung', 'Vivo', 'Oppo', 'Xiaomi', 'Redmi', 'Realme', 'OnePlus', 'Motorola'].map(name => ({ name }));
 
 // What the text reader gives back for a typical Indian mobile-shop GST invoice (line breaks as on paper).
 const SHOP_INVOICE = `SRI SAI MOBILES
@@ -86,4 +86,14 @@ test('Mobile Fixer invoice preview: name after BILL TO, customer mobile not the 
   expect(r.brand).toBe('Apple');
   expect(r.imei1).toBe('869673087755454');
   expect(r.price).toBe(55000);
+});
+
+test('a model from the shop brand list is found even when the brand is not printed', () => {
+  const list = [{ name: 'Samsung', models: ['Galaxy A15', 'Galaxy A15 5G'] }, { name: 'Vivo', models: ['T4 Lite 5G'] }];
+  const r = parseInvoice('Item: GALAXY  A15 5G Blue 8/128\nTotal 15,999', list);
+  expect([r.brand, r.model]).toEqual(['Samsung', 'Galaxy A15 5G']);
+});
+
+test('brand printed inside a line with no model number still fills the brand', () => {
+  expect(parseInvoice('Item: Motorola smartphone black', BRANDS).brand).toBe('Motorola');
 });

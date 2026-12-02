@@ -243,7 +243,7 @@ export function DcRegisterScreen({ navigation, route }: P<'DcRegister'>) {
   const [cover, setCover] = useState<Cover | null>(null);
   const [f, setF] = useState(EMPTY);
   const [docs, setDocs] = useState<{ imei?: Attachment; invoice?: Attachment; voucher?: Attachment }>({});
-  const [brands, setBrands] = useState<string[]>([]);
+  const [brands, setBrands] = useState<{ name: string; models: string[] }[]>([]);
   const [imeiOk, setImeiOk] = useState<boolean | null>(null);
   const [mobileId, setMobileId] = useState<string>();
   const [pick, setPick] = useState(false);
@@ -259,7 +259,7 @@ export function DcRegisterScreen({ navigation, route }: P<'DcRegister'>) {
         else if (r.active) setCover({ label: `${r.active.planName} · ${r.active.creditsTotal - r.active.creditsUsed} phones left`, min: r.active.minPrice, max: r.active.maxPrice });
       })
       .catch(e => showError(e, 'Could not load plans'));
-    getMobileOptions().then(o => setBrands(o.brands.map(b => b.name))).catch(() => {});
+    getMobileOptions().then(o => setBrands(o.brands)).catch(() => {});
   }, [route.params?.purchaseId]);
 
   const set = (k: keyof typeof EMPTY) => (v: string) => setF(x => ({ ...x, [k]: v }));
@@ -367,7 +367,7 @@ export function DcRegisterScreen({ navigation, route }: P<'DcRegister'>) {
           <Field label="Address" value={f.address} onChangeText={set('address')} multiline />
         </Section>
         <Section title="Phone">
-          <Select label="Brand" required value={f.brand} options={brands} onChange={set('brand')} />
+          <Select label="Brand" required value={f.brand} options={brands.map(b => b.name)} onChange={set('brand')} />
           <Field label="Model" required value={f.model} onChangeText={set('model')} />
           <Field label="IMEI 1" required value={f.imei1} onChangeText={onImei} keyboardType="number-pad" maxLength={15} placeholder="Dial *#06#" />
           <Text style={[s.muted, imeiOk === false && { color: '#b42318' }, imeiOk && { color: '#168c50' }]}>
