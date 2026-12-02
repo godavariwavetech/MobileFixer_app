@@ -50,7 +50,7 @@ export const optionAdders = (setOpts: React.Dispatch<React.SetStateAction<Mobile
 
 export const EMPTY: MobileInput = {
   product: 'Mobile', brand: '', model: '', color: '', memory: '', ram: '', imei1: '', imei2: '', serial: '',
-  batteryHealth: '', finance: 'No finance', showInCatalog: false, askingPrice: null,
+  batteryHealth: '', finance: 'No finance', showInCatalog: false, askingPrice: null, catalogRemarks: '',
   buyer: { name: '', phone: '', address: '', aadhaar: '' }, buyingPrice: 0, inchargePerson: '',
   billDate: null, purchaseDate: null, hasBill: false, hasWarranty: false, hasCable: false, hasCharger: false, hasBox: false, remarks: '',
   verifyMobile: false, verifyAadhaar: false, docs: {},
@@ -195,7 +195,7 @@ export function AddMobileScreen({ navigation }: NativeStackScreenProps<RootStack
             </Row>
             <Field label="IMEI-1" tint value={f.imei1} onChangeText={t => set('imei1')(digits(t))} keyboardType="number-pad" maxLength={15} placeholder="15-digit IMEI" right={<ScanButton onScan={set('imei1')} />} />
             <Row gap={16}>
-              <Field label="IMEI-2 / Serial No" value={f.imei2} onChangeText={t => set('imei2')(t.toUpperCase().replace(/[^0-9A-Z]/g, '').slice(0, 20))} maxLength={20} placeholder="Dual SIM or Serial No" />
+              <Field label="IMEI-2 / Serial No" value={f.imei2} onChangeText={t => set('imei2')(t.toUpperCase().replace(/[^0-9A-Z]/g, '').slice(0, 20))} maxLength={20} placeholder="Dual SIM or Serial No" right={<ScanButton onScan={set('imei2')} />} />
               <Field label="Serial No. (Auto)" value={opts?.nextSerial ?? ''} onChangeText={() => {}} editable={false} placeholder="Auto" />
             </Row>
             <Row gap={16}>
@@ -206,6 +206,7 @@ export function AddMobileScreen({ navigation }: NativeStackScreenProps<RootStack
             {f.showInCatalog && (
               <Field label="Catalog Price (shown to customers)" value={f.askingPrice ? String(f.askingPrice) : ''} onChangeText={t => set('askingPrice')(Number(digits(t)) || null)} keyboardType="number-pad" placeholder="₹ asking price" />
             )}
+            {f.showInCatalog && <Field label="Price Remarks (shown with the price)" value={f.catalogRemarks} onChangeText={set('catalogRemarks')} maxLength={255} placeholder="e.g. Negotiable, with box" />}
           </Section>
 
           <Section title="Buyer Details">

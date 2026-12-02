@@ -125,6 +125,7 @@ export type StockItem = {
   status: 'in_stock' | 'sold';
   inCatalog: boolean;
   askingPrice?: number | null; // catalog price for customers
+  catalogRemarks?: string; // shown with the catalog price
   imageUrl: string | null;
   price: number;
 };
@@ -153,7 +154,8 @@ export const getStockBrands = () => api<{ brand: string; count: number }[]>('GET
 
 // PATCH /stock/:id  { inCatalog }
 // askingPrice: catalog price customers see (null = "Ask in shop"); left out = unchanged.
-export const setStockCatalog = async (id: string, inCatalog: boolean, askingPrice?: number | null) => void (await api('PATCH', `/stock/${id}`, { inCatalog, askingPrice }));
+export const setStockCatalog = async (id: string, inCatalog: boolean, askingPrice?: number | null, catalogRemarks?: string) =>
+  void (await api('PATCH', `/stock/${id}`, { inCatalog, askingPrice, catalogRemarks }));
 
 // ---------- Sales ----------
 
@@ -322,6 +324,7 @@ export type MobileInput = {
   finance: string;
   showInCatalog: boolean;
   askingPrice: number | null; // catalog price shown to customers (buying price stays hidden)
+  catalogRemarks: string; // shown with the catalog price
   buyer: { name: string; phone: string; address: string; aadhaar: string };
   buyingPrice: number;
   inchargePerson: string;
@@ -353,6 +356,7 @@ export type SellInput = {
   financedAmount: number;
   financeName: string;
   fileNo: string;
+  inchargePerson?: string; // staff who sold it
 };
 export const SALE_MODES = ['Cash', 'Credit', 'Finance'] as const;
 export type SaleMode = (typeof SALE_MODES)[number];
@@ -611,6 +615,7 @@ export type BulkItem = {
   billDate: string | null;
   addToCatalog: boolean;
   askingPrice?: number | null;
+  catalogRemarks?: string;
   docs: Partial<Record<'mobile' | 'imei', Attachment>>;
 };
 export type BulkBuyInput = {

@@ -203,6 +203,9 @@ export function BuyMultipleScreen({ navigation }: NativeStackScreenProps<RootSta
                 {it.addToCatalog && (
                   <Field label="Catalog Price (shown to customers)" value={it.askingPrice ? String(it.askingPrice) : ''} onChangeText={t => setItem(it.key, { askingPrice: Number(digits(t)) || null })} keyboardType="number-pad" placeholder="₹ asking price" />
                 )}
+                {it.addToCatalog && (
+                  <Field label="Price Remarks (shown with the price)" value={it.catalogRemarks ?? ''} onChangeText={catalogRemarks => setItem(it.key, { catalogRemarks })} maxLength={255} placeholder="e.g. Negotiable, with box" />
+                )}
                 <Row gap={16}>
                   <Field label="RAM" value={it.ram} onChangeText={ram => setItem(it.key, { ram })} placeholder="8 GB" />
                   <Field label="Battery Health" value={it.batteryHealth} onChangeText={batteryHealth => setItem(it.key, { batteryHealth })} placeholder="92%" />

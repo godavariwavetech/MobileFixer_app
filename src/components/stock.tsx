@@ -48,13 +48,14 @@ export function StockPdfButton({ items, title }: { items: StockItem[]; title: st
 }
 
 // What goes to the customer: name, storage, RAM, colour and the catalog price. Never the buying price.
-export function stockShareText(i: Pick<StockItem, 'model' | 'memory' | 'ram' | 'color' | 'askingPrice' | 'serial'>) {
+export function stockShareText(i: Pick<StockItem, 'model' | 'memory' | 'ram' | 'color' | 'askingPrice' | 'catalogRemarks' | 'serial'>) {
   return [
     i.model,
     i.memory && `Storage: ${i.memory}`,
     i.ram && `RAM: ${i.ram}`,
     i.color && `Colour: ${i.color}`,
     i.askingPrice ? `Price: ${inr(i.askingPrice)}` : '',
+    i.catalogRemarks ? `Remarks: ${i.catalogRemarks}` : '',
     i.serial && i.serial !== '-' ? `Deal Id: ${i.serial}` : '',
   ]
     .filter(Boolean)
@@ -114,6 +115,7 @@ export function StockCard({ item }: { item: StockItem }) {
   const [askingPrice, setAskingPrice] = useState(item.askingPrice ?? null);
   const [asking, setAsking] = useState(false); // catalog price popup
   const [priceText, setPriceText] = useState('');
+  const [remarks, setRemarks] = useState(item.catalogRemarks ?? '');
   const [saving, setSaving] = useState(false);
 
   // Ticking asks for the catalog price first; unticking just hides the phone (its price is kept).
@@ -129,7 +131,7 @@ export function StockCard({ item }: { item: StockItem }) {
     const price = Number(priceText) || null;
     setSaving(true);
     try {
-      await setStockCatalog(item.id, true, price);
+      await setStockCatalog(item.id, true, price, remarks.trim());
       setInCatalog(true);
       setAskingPrice(price);
       setAsking(false);
@@ -176,7 +178,7 @@ export function StockCard({ item }: { item: StockItem }) {
             <Text style={s.catalogSub}>Show in public catalog</Text>
           </View>
         </Pressable>
-        <Pressable style={s.share} hitSlop={8} onPress={() => shareStock({ ...item, askingPrice })}>
+        <Pressable style={s.share} hitSlop={8} onPress={() => shareStock({ ...item, askingPrice, catalogRemarks: remarks.trim() })}>
           <ShareIcon width={20} height={20} />
           <Text style={s.shareText}>Share</Text>
         </Pressable>
@@ -199,6 +201,7 @@ export function StockCard({ item }: { item: StockItem }) {
         title="Add to catalog"
         body={`${item.model}: the price customers see in your catalog. Leave it empty to show "Ask in shop".`}>
         <Field label="Catalog price" value={priceText} onChangeText={t => setPriceText(t.replace(/\D/g, ''))} keyboardType="number-pad" placeholder="₹ price for customers" style={{ flex: 0 }} />
+        <Field label="Price remarks" value={remarks} onChangeText={setRemarks} maxLength={255} placeholder="e.g. Negotiable, with box" style={{ flex: 0 }} />
         <View style={{ flexDirection: 'row', gap: 12 }}>
           <Button kind="outline" small title="Cancel" onPress={() => setAsking(false)} style={{ flex: 1 }} />
           <Button small title="Add to catalog" onPress={addToCatalog} loading={saving} style={{ flex: 1 }} />
