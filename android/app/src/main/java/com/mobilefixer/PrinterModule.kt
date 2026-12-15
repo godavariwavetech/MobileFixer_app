@@ -192,30 +192,29 @@ class PrinterModule(private val ctx: ReactApplicationContext) : ReactContextBase
 
   private fun writeJpg(bmp: Bitmap, name: String) = outFile("$name.jpg").also { f -> FileOutputStream(f).use { bmp.compress(Bitmap.CompressFormat.JPEG, 95, it) } }
 
-  // A4 at 72 pt/inch = 595 x 842; the page is scaled to the page width and drawn one page-sized slice at a time,
-  // so memory stays at one page whatever the length.
+  // A4 at 72 pt/inch = 595 x 842; the page is scaled to the page width and cut into page-sized slices.
+  // Every page needs its own bitmap: PdfDocument reads them only in writeTo, so a reused one put the last page on all pages.
+  // ponytail: about 3.5 MB per page until saved; very long lists should use shareTablePdf.
   private fun writePdf(v: View, width: Int, height: Int, name: String): File {
     val doc = PdfDocument()
     val scale = 595f / width
     val pageHeightPx = (842 / scale).toInt()
-    val slice = Bitmap.createBitmap(width, pageHeightPx, Bitmap.Config.ARGB_8888)
-    val c = Canvas(slice)
+    val slices = mutableListOf<Bitmap>()
     var top = 0
     var n = 1
     while (top < height) {
       val bottom = minOf(top + pageHeightPx, height)
+      val slice = Bitmap.createBitmap(width, pageHeightPx, Bitmap.Config.ARGB_8888).also { slices += it }
+      val c = Canvas(slice)
       c.drawColor(Color.WHITE)
-      c.save()
       c.translate(0f, -top.toFloat())
       v.draw(c)
-      c.restore()
       val p = doc.startPage(PdfDocument.PageInfo.Builder(595, 842, n++).create())
       p.canvas.drawBitmap(slice, Rect(0, 0, width, bottom - top), Rect(0, 0, 595, ((bottom - top) * scale).toInt()), null)
       doc.finishPage(p)
       top = bottom
     }
-    slice.recycle()
-    return outFile("$name.pdf").also { f -> FileOutputStream(f).use { doc.writeTo(it) }; doc.close() }
+    return outFile("$name.pdf").also { f -> FileOutputStream(f).use { doc.writeTo(it) }; doc.close(); slices.forEach { it.recycle() } }
   }
 
   // Keeps a copy in the phone's gallery / downloads (Android 10+ needs no permission for this).
