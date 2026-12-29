@@ -452,10 +452,10 @@ export async function updateMobile(id: string, patch: Partial<MobileRecord> & { 
 
 // POST /mobiles/:id/sell
 // docs: the seller photos picked on the form; uploaded here and saved with the sale. Returns them as saved.
-export async function sellMobile(id: string, sale: SellInput, docs: MobileRecord['docs'] = {}): Promise<MobileRecord['docs']> {
+export async function sellMobile(id: string, sale: SellInput, docs: MobileRecord['docs'] = {}): Promise<{ docs: MobileRecord['docs']; bill?: PurchaseBill }> {
   const saved = await uploadAll(docs);
-  await api('POST', `/mobiles/${id}/sell`, { ...sale, docs: saved });
-  return saved;
+  const r = await api<{ bill?: PurchaseBill }>('POST', `/mobiles/${id}/sell`, { ...sale, docs: saved });
+  return { docs: saved, bill: r.bill }; // no bill from a server older than 2026-12-19
 }
 
 // POST /mobiles/:id/restock (owner): sold phone taken back -> in stock again, its sale and sales bill removed
@@ -843,8 +843,8 @@ export const startAadhaar = (b: { aadhaar: string; name: string; phone: string }
 export type AadhaarStatus = { status: 'waiting' | 'verified' | 'failed' | 'expired'; name?: string; address?: string; reason?: string; balance: number };
 export const aadhaarStatus = (id: string) => api<AadhaarStatus>('GET', `/verify/aadhaar/${id}`);
 
-// POST /bill/purchases/:id/whatsapp -> purchase bill sent to the seller as Mobile Fixer (₹ from the m wallet; 402 when short)
-export const sendPurchaseWhatsapp = (billId: string) => api<{ sent: true; price: number; balance: number }>('POST', `/bill/purchases/${billId}/whatsapp`);
+// POST /bill/purchases|sales/:id/whatsapp -> bill sent to the other party as Mobile Fixer (₹ from the m wallet; 402 when short)
+export const sendBillWhatsapp = (kind: 'purchase' | 'sale', billId: string) => api<{ sent: true; price: number; balance: number }>('POST', `/bill/${kind}s/${billId}/whatsapp`);
 
 // ---------- Shop Notes ----------
 

@@ -28,7 +28,7 @@ const stamp = (iso: string) => {
   return `${ymd(d)} ${[d.getHours(), d.getMinutes(), d.getSeconds()].map(n => String(n).padStart(2, '0')).join(':')}`;
 };
 
-// What the Download PDF shows: title, totals line and the table (widths = column fractions, sum 1).
+// What the Download PDF shows: title, totals line and the table (widths = column fractions, sum 1). Oldest date first; the screen stays newest first.
 export function reportTable(r: MobileReport, shop: string, from: string, to: string) {
   const sell = r.kind === 'sell';
   return {
@@ -41,7 +41,7 @@ export function reportTable(r: MobileReport, shop: string, from: string, to: str
     ].join('  ·  '),
     headers: ['#', 'Model', 'Serial No', sell ? 'Selling Date' : 'Purchase Date', sell ? 'Sold To' : 'Bought From', 'Buy', 'Repair', ...(sell ? ['Sell', 'Profit'] : [])],
     widths: sell ? [0.05, 0.22, 0.1, 0.15, 0.16, 0.08, 0.08, 0.08, 0.08] : [0.05, 0.3, 0.13, 0.16, 0.2, 0.08, 0.08],
-    rows: r.items.map((i, n) => [
+    rows: [...r.items].sort((a, b) => +new Date(a.date) - +new Date(b.date)).map((i, n) => [
       String(n + 1), i.model, i.serial || '', stamp(i.date).slice(0, 16), i.party || '', String(i.buy), i.repair ? String(i.repair) : '',
       ...(sell ? [String(i.sell ?? ''), String(i.profit ?? '')] : []),
     ]),

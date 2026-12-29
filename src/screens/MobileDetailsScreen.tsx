@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, KeyboardAvoidingView, Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
@@ -18,8 +18,9 @@ import ShareWhite from '../assets/ic/share-white.svg';
 import LockKeyhole from '../assets/ic/lock-keyhole.svg';
 import TrashRed from '../assets/ic/trash-red.svg';
 import { showError, showMissing, showSuccess } from '../notify';
+import { saleSaved } from '../whatsapp';
 import { ContactButton } from '../contacts';
-import { CustomerButton } from '../components/customers';
+import { CustomerButton, knownCustomer } from '../components/customers';
 
 const BUYER_DOCS: [DocKind, string][] = [
   ['buyer', 'Buyer'],
@@ -61,12 +62,25 @@ export const saleToSave = (s: SellInput): SellInput =>
     ? { ...s, paidAmount: Math.min(s.downPayment, s.sellingPrice), financedAmount: Math.max(0, s.sellingPrice - s.downPayment) }
     : { ...s, downPayment: 0, financedAmount: 0, financeName: '', fileNo: '' };
 
+// The verified marks belong to the saved numbers: a changed phone / Aadhaar loses its mark, typing the saved one back restores it.
+export const withBuyer = (m: MobileRecord, k: keyof MobileRecord['buyer'], v: string, saved: MobileRecord): MobileRecord => ({
+  ...m,
+  buyer: { ...m.buyer, [k]: v },
+  ...(k === 'phone' && { verifyMobile: saved.verifyMobile && v === saved.buyer.phone }),
+  ...(k === 'aadhaar' && { verifyAadhaar: saved.verifyAadhaar && v === saved.buyer.aadhaar }),
+});
+
+const Verified = ({ what, on }: { what: string; on: boolean }) => (
+  <Text style={[s.verified, on && s.verifiedOn]}>{on ? `✓ ${what} verified` : `✕ ${what} not verified`}</Text>
+);
+
 export function MobileDetailsScreen({ navigation, route }: NativeStackScreenProps<RootStack, 'MobileDetails'>) {
   const { id } = route.params;
   const { bottom } = useSafeAreaInsets();
   const [opts, setOpts] = useState<MobileOptions>();
   const { addColor, addMemory, addStaff } = optionAdders(setOpts);
   const [m, setM] = useState<MobileRecord>();
+  const saved = useRef<MobileRecord>(undefined); // as on the server
   const [sale, setSale] = useState<SellInput>(NO_SALE);
   const [price, setPrice] = useState<number>(); // revealed buying price (editable once revealed)
   const [dialog, setDialog] = useState<'password' | 'delete' | 'restock' | null>(null);
@@ -76,12 +90,14 @@ export function MobileDetailsScreen({ navigation, route }: NativeStackScreenProp
   const [busy, setBusy] = useState<'update' | 'sell' | 'delete' | 'reveal' | 'restock' | null>(null);
   const [saleErrors, setSaleErrors] = useState<string[]>([]);
   const [finRecv, setFinRecv] = useState(false); // finance company paid its share -> invoice due 0
+  const [sendWa, setSendWa] = useState(true); // send the sales bill from the Mobile Fixer number on Sell
   const finPaid = !!m?.sale && m.sale.mode === 'Finance' && m.sale.paidAmount >= m.sale.sellingPrice; // already recorded (can't untick)
 
   useEffect(() => {
     getMobileOptions().then(setOpts);
     getMobile(id).then(r => {
       setM(r);
+      saved.current = r;
       if (r.sale) setSale({ ...NO_SALE, ...r.sale });
       setFinRecv(!r.sale || (r.sale.mode === 'Finance' && r.sale.paidAmount >= r.sale.sellingPrice)); // ticked by default when selling
     });
@@ -97,7 +113,7 @@ export function MobileDetailsScreen({ navigation, route }: NativeStackScreenProp
   }
 
   const set = <K extends keyof MobileRecord>(k: K) => (v: MobileRecord[K]) => setM(p => p && { ...p, [k]: v });
-  const setBuyer = (k: keyof MobileRecord['buyer']) => (v: string) => setM(p => p && { ...p, buyer: { ...p.buyer, [k]: v } });
+  const setBuyer = (k: keyof MobileRecord['buyer']) => (v: string) => setM(p => p && withBuyer(p, k, v, saved.current!));
   const setS = <K extends keyof SellInput>(k: K) => (v: SellInput[K]) => setSale(p => ({ ...p, [k]: v }));
   // Same as Buyer Details: phone contact fills name only when empty; an existing customer fills name and address too.
   const fillSeller = (c: { name: string; phone: string; address?: string }, known = false) =>
@@ -132,6 +148,7 @@ export function MobileDetailsScreen({ navigation, route }: NativeStackScreenProp
       } else if (pwFor === 'update') {
         const { id: _id, sale: _sale, ...patch } = m;
         await updateMobile(id, price === undefined ? patch : { ...patch, buyingPrice: price, password: pw });
+        saved.current = m;
         if (m.sale && m.sale.mode === 'Finance' && finRecv && !finPaid) await receiveFinance(m.sale);
         showSuccess('Saved', `${m.brand} ${m.model} details are updated.`);
       } else if (pwFor === 'restock') {
@@ -163,10 +180,13 @@ export function MobileDetailsScreen({ navigation, route }: NativeStackScreenProp
     run('sell', async () => {
       const done = saleToSave(sale);
       const sellerDocs = Object.fromEntries(SELLER_DOCS.map(([k]) => [k, m.docs[k]]).filter(([, f]) => f));
-      const saved = await sellMobile(id, done, sellerDocs);
-      setM(p => p && { ...p, sale: done, docs: { ...p.docs, ...saved } });
+      const { docs, bill } = await sellMobile(id, done, sellerDocs);
+      setM(p => p && { ...p, sale: done, docs: { ...p.docs, ...docs } });
       if (done.mode === 'Finance' && finRecv) await receiveFinance(done);
-      showSuccess('Mobile sold', `${m.brand} ${m.model} is sold to ${sale.name} for ${inr(sale.sellingPrice)}. It is now removed from stock.`);
+      navigation.goBack();
+      const text = `${m.brand} ${m.model} is sold to ${sale.name} for ${inr(sale.sellingPrice)}. It is now removed from stock.`;
+      if (bill) saleSaved('Mobile sold', text, { phone: done.phone, customer: done.name, bill, phones: [m], date: done.sellingDate }, sendWa);
+      else showSuccess('Mobile sold', text);
     });
   };
 
@@ -240,6 +260,10 @@ export function MobileDetailsScreen({ navigation, route }: NativeStackScreenProp
           </Section>
 
           <Section title="Buyer Info">
+            <View style={s.verifiedRow}>
+              <Verified what="Mobile" on={m.verifyMobile} />
+              <Verified what="Aadhaar" on={m.verifyAadhaar} />
+            </View>
             <Row>
               <Field label="Buyer Name" value={m.buyer.name} onChangeText={setBuyer('name')} />
               <Field label="Buyer Phone" value={m.buyer.phone} onChangeText={t => setBuyer('phone')(digits(t))} keyboardType="phone-pad" maxLength={10} />
@@ -305,7 +329,11 @@ export function MobileDetailsScreen({ navigation, route }: NativeStackScreenProp
               label="Seller Phone"
               error={err('Seller Phone')}
               value={sale.phone}
-              onChangeText={t => setS('phone')(digits(t))}
+              onChangeText={t => {
+                setS('phone')(digits(t));
+                // Known customer: fill the name / address still empty (same as the buyer form).
+                knownCustomer(digits(t)).then(c => c && setSale(p => (p.phone !== c.phone ? p : { ...p, name: p.name.trim() ? p.name : c.name, address: p.address.trim() ? p.address : c.address })));
+              }}
               keyboardType="phone-pad"
               maxLength={10}
               placeholder="10-digit mobile"
@@ -377,6 +405,7 @@ export function MobileDetailsScreen({ navigation, route }: NativeStackScreenProp
             )}
             <Select label="In-Charge Person" value={sale.inchargePerson ?? ''} options={(opts?.staff ?? []).filter(s => !isJunkStaff(s))} onChange={setS('inchargePerson')} onAdd={addStaff} />
             <Field label="Remarks" value={sale.remarks} onChangeText={setS('remarks')} placeholder="Add seller remarks" multiline />
+            {!m.sale && <Checkbox label="Send bill on WhatsApp (₹1)" value={sendWa} onChange={setSendWa} size={16} />}
             <Text style={s.subTitle}>Seller attachments</Text>
             <Text style={s.hint}>JPG, PNG or PDF · Up to 10 MB per file</Text>
             <View style={s.drop}>
@@ -468,6 +497,9 @@ export function MobileDetailsScreen({ navigation, route }: NativeStackScreenProp
 }
 
 const s = StyleSheet.create({
+  verifiedRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  verified: { fontSize: 13, fontWeight: '600', color: '#dc2626', backgroundColor: '#fef2f2', borderRadius: 8, paddingHorizontal: 10, paddingVertical: 5, overflow: 'hidden' },
+  verifiedOn: { color: '#168c50', backgroundColor: '#e7f7ed' },
   pickers: { flexDirection: 'row', alignItems: 'center', gap: 14 },
   screen: { flex: 1, backgroundColor: colors.bg },
   body: { padding: 16, gap: 16 },
