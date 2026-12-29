@@ -12,7 +12,7 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: ios-screenshots
+  group: ios-screenshots-intel
   cancel-in-progress: true
 
 permissions:
@@ -20,7 +20,7 @@ permissions:
 
 jobs:
   ipad:
-    runs-on: macos-latest
+    runs-on: macos-15-intel
     timeout-minutes: 75
     env:
       LANG: en_US.UTF-8
