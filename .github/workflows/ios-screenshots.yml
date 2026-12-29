@@ -1,0 +1,107 @@
+name: iOS – iPad Screenshots
+
+# Takes App Store screenshots (13-inch iPad, 2064 x 2752) in a simulator. No iPad,
+# signing or upload involved. The steps are in .maestro/ and only look around: they
+# never save, pay or send anything.
+# Screens behind the login need the repo secrets SCREENSHOT_PHONE and
+# SCREENSHOT_PASSWORD. This repo is public, so use a demo shop with made-up data:
+# anyone signed in to GitHub can download the screenshots.
+on:
+  push:
+    branches: [ios-screenshots]
+  workflow_dispatch:
+
+concurrency:
+  group: ios-screenshots
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  ipad:
+    runs-on: macos-latest
+    timeout-minutes: 75
+    env:
+      LANG: en_US.UTF-8
+      LC_ALL: en_US.UTF-8
+      MAESTRO_VERSION: 2.14.0
+      MAESTRO_CLI_NO_ANALYTICS: '1'
+      MAESTRO_DRIVER_STARTUP_TIMEOUT: '240000'
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '3.3'
+          bundler-cache: true
+      - name: Cache CocoaPods
+        uses: actions/cache@v4
+        with:
+          path: ios/Pods
+          key: pods-${{ runner.os }}-${{ hashFiles('ios/Podfile', 'package-lock.json') }}
+      - name: Install pods
+        working-directory: ios
+        run: bundle exec pod install
+
+      - name: Start iPad simulator
+        run: |
+          UDID=$(xcrun simctl list devices available -j | jq -r '[.devices | to_entries | sort_by(.key) | reverse[] | select(.key | contains("iOS")) | .value[] | select(.name | test("^iPad (Pro|Air).*13"))] | sort_by(.name | startswith("iPad Pro") | not)[0].udid')
+          [ "$UDID" != null ] || { xcrun simctl list devices available; exit 1; }
+          echo "UDID=$UDID" >> "$GITHUB_ENV"
+          xcrun simctl boot "$UDID"
+
+      - name: Build for simulator
+        run: |
+          LOG="$RUNNER_TEMP/xcodebuild.log"
+          xcodebuild build -workspace ios/MobileFixer.xcworkspace -scheme MobileFixer -configuration Release \
+            -destination "id=$UDID" -derivedDataPath "$RUNNER_TEMP/dd" CODE_SIGNING_ALLOWED=NO > "$LOG" 2>&1 \
+            || { grep -nE "error:|Undefined symbol|ld: " "$LOG" | sort -u | head -50; tail -n 40 "$LOG"; exit 1; }
+
+      - name: Install Maestro
+        run: |
+          curl -fsSL https://get.maestro.mobile.dev | bash
+          echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
+
+      - name: Take screenshots
+        env:
+          PHONE: ${{ secrets.SCREENSHOT_PHONE }}
+          PASSWORD: ${{ secrets.SCREENSHOT_PASSWORD }}
+        run: |
+          xcrun simctl bootstatus "$UDID"
+          xcrun simctl install "$UDID" "$RUNNER_TEMP/dd/Build/Products/Release-iphonesimulator/MobileFixer.app"
+          xcrun simctl status_bar "$UDID" override --time 9:41 --batteryState charged --batteryLevel 100 --wifiBars 3
+          mkdir -p shots failed && cd shots
+          failed=""
+          run() {
+            maestro --device "$UDID" test -e PHONE="$PHONE" -e PASSWORD="$PASSWORD" --debug-output "$RUNNER_TEMP/maestro" "../.maestro/$1.yaml" \
+              || { failed="$failed $1"; xcrun simctl io "$UDID" screenshot "../failed/$1.png"; }
+          }
+          run 01-welcome
+          if [ -n "$PHONE" ] && [ -n "$PASSWORD" ]; then
+            run 02-signed-in
+          else
+            echo "::warning::SCREENSHOT_PHONE / SCREENSHOT_PASSWORD are not set, so only the welcome and login screens were taken."
+          fi
+          # App Store Connect rejects images with transparency; JPEG has none.
+          for f in *.png; do
+            [ -e "$f" ] || continue
+            sips -s format jpeg -s formatOptions 95 "$f" --out "${f%.png}.jpg" > /dev/null && rm "$f"
+          done
+          sips -g pixelWidth -g pixelHeight *.jpg
+          [ -z "$failed" ] || { echo "::error::Steps failed:$failed"; exit 1; }
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ipad-screenshots
+          path: |
+            shots
+            failed
+          if-no-files-found: ignore
+          retention-days: 14

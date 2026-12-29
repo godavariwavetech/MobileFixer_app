@@ -1,0 +1,16 @@
+appId: com.mobilefixer
+---
+- launchApp: {clearState: true}
+- extendedWaitUntil: {visible: "Skip", timeout: 90000}
+- waitForAnimationToEnd: {timeout: 8000}
+- takeScreenshot: 01-welcome
+- tapOn: "Next"
+- waitForAnimationToEnd: {timeout: 8000}
+- takeScreenshot: 02-experts
+- tapOn: "Next"
+- waitForAnimationToEnd: {timeout: 8000}
+- takeScreenshot: 03-track-repair
+- tapOn: "Get started"
+- extendedWaitUntil: {visible: "Send OTP", timeout: 30000}
+- waitForAnimationToEnd: {timeout: 8000}
+- takeScreenshot: 04-login

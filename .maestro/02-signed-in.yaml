@@ -1,0 +1,36 @@
+# Owner login with mobile + password, then one look at each main screen.
+appId: com.mobilefixer
+---
+- launchApp: {clearState: true}
+- extendedWaitUntil: {visible: "Skip", timeout: 90000}
+- tapOn: "Skip"
+- extendedWaitUntil: {visible: "Send OTP", timeout: 30000}
+- tapOn: "Password"
+- tapOn: {text: "Mobile number|98765 43210", index: 0}
+- inputText: ${PHONE}
+- tapOn: {text: "Password", below: "Mobile number"}
+- inputText: ${PASSWORD}
+- tapOn: "Log in"
+# iOS may offer to save the password; the app offers an app PIN once.
+- tapOn: {text: "Not Now", optional: true}
+- tapOn: {text: "Later", optional: true}
+- extendedWaitUntil: {visible: "Your Business", timeout: 60000}
+- waitForAnimationToEnd: {timeout: 10000}
+- takeScreenshot: 05-home
+- tapOn: "Stock"
+- waitForAnimationToEnd: {timeout: 10000}
+- takeScreenshot: 06-stock
+- tapOn: "Sales"
+- waitForAnimationToEnd: {timeout: 10000}
+- takeScreenshot: 07-sales
+- tapOn: "Repairs"
+- waitForAnimationToEnd: {timeout: 10000}
+- takeScreenshot: 08-repairs
+- tapOn: "More"
+- waitForAnimationToEnd: {timeout: 10000}
+- takeScreenshot: 09-more
+- tapOn: "Home"
+- tapOn: "All Actions"
+- extendedWaitUntil: {visible: "YOUR BUSINESS", timeout: 30000}
+- waitForAnimationToEnd: {timeout: 10000}
+- takeScreenshot: 10-all-modules
