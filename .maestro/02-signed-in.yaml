@@ -6,7 +6,7 @@ appId: com.mobilefixer
 - tapOn: "Skip"
 - extendedWaitUntil: {visible: "Send OTP", timeout: 30000}
 - tapOn: "Password"
-- tapOn: {text: "Mobile number|98765 43210", index: 0}
+- tapOn: "98765 43210"
 - inputText: ${PHONE}
 - tapOn: {text: "Password", below: "Mobile number"}
 - inputText: ${PASSWORD}

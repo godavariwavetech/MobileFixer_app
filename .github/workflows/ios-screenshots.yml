@@ -108,12 +108,14 @@ jobs:
           else
             echo "::warning::SCREENSHOT_PHONE / SCREENSHOT_PASSWORD are not set, so only the welcome and login screens were taken."
           fi
+          # Maestro saves takeScreenshot images inside its debug folder.
+          find "$RUNNER_TEMP/maestro" -path "*takeScreenshot*" -name "*.png" -exec mv {} . \;
           # App Store Connect rejects images with transparency; JPEG has none.
           for f in *.png; do
             [ -e "$f" ] || continue
             sips -s format jpeg -s formatOptions 95 "$f" --out "${f%.png}.jpg" > /dev/null && rm "$f"
           done
-          sips -g pixelWidth -g pixelHeight *.jpg
+          sips -g pixelWidth -g pixelHeight ./*.jpg
           [ -z "$failed" ] || { echo "::error::Steps failed:$failed"; exit 1; }
 
       - uses: actions/upload-artifact@v4
