@@ -12,7 +12,7 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: ios-screenshots-arm
+  group: ios-screenshots-multi
   cancel-in-progress: true
 
 permissions:
@@ -20,8 +20,15 @@ permissions:
 
 jobs:
   ipad:
-    runs-on: macos-15
-    timeout-minutes: 75
+    # Mac runners can queue for a long time, so ask for three kinds at once.
+    # Each uploads its own set; the first one to finish is enough.
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [macos-15, macos-26, macos-15-intel]
+    name: ipad (${{ matrix.runner }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 100
     env:
       LANG: en_US.UTF-8
       LC_ALL: en_US.UTF-8
@@ -37,7 +44,7 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: build-sim/MobileFixer.app
-          key: sim-app-${{ hashFiles('src/**', 'App.tsx', 'index.js', 'app.json', 'package-lock.json', 'ios/**', 'Gemfile') }}
+          key: sim-app-${{ runner.arch == 'X64' && 'x64-' || '' }}${{ hashFiles('src/**', 'App.tsx', 'index.js', 'app.json', 'package-lock.json', 'ios/**', 'Gemfile') }}
 
       - uses: actions/setup-node@v4
         with:
@@ -121,7 +128,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: ipad-screenshots
+          name: ipad-screenshots-${{ matrix.runner }}
           path: |
             shots
             failed
