@@ -24,7 +24,7 @@ export function MWalletScreen({ navigation, route }: Props) {
   const rc = route.params?.wallet === 'rc';
   const name = rc ? 'RC Wallet' : 'm wallet';
   const [w, setW] = useState<Omit<MWallet, 'prices'> & { prices: MWallet['prices'] | null }>();
-  const [amount, setAmount] = useState('1000');
+  const [amount, setAmount] = useState(String(route.params?.amount ?? 1000));
 
   const load = useCallback(() => {
     (rc ? getWallet().then(r => ({ ...r, prices: null })) : getMWallet()).then(setW).catch(e => showError(e, `Could not load ${name}`));

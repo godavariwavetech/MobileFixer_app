@@ -22,3 +22,9 @@ test('catalog share text links to the phone on the web catalog', () => {
   ]);
   expect(phoneShareText({ id: '8', model: 'X', askingPrice: null, memory: '', ram: '', color: '', serial: '-' }, 'u')).toBe('X\nu#m8');
 });
+
+test('catalog share text carries the price remarks under the price', () => {
+  expect(phoneShareText({ id: '9', model: 'Vivo Y39', askingPrice: 17000, catalogRemarks: 'Negotiable', memory: '', ram: '', color: '', serial: '-' }, 'u').split('\n')).toEqual([
+    'Vivo Y39', 'Price: ₹17,000', 'Remarks: Negotiable', 'u#m9',
+  ]);
+});

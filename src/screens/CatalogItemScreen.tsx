@@ -66,7 +66,7 @@ export function CatalogItemScreen({ navigation, route }: Props) {
   const share = () =>
     shareWithPhoto(
       photo,
-      [`${name}${m.askingPrice ? ` — ${inr(m.askingPrice)}` : ''}`, ...specs.map(([k, v]) => `${k}: ${v}`), shopName && `Available at ${shopName}`, catalogUrl && `${catalogUrl}#m${m.id}`].filter(Boolean).join('\n'),
+      [`${name}${m.askingPrice ? ` — ${inr(m.askingPrice)}` : ''}`, m.catalogRemarks && `Remarks: ${m.catalogRemarks}`, ...specs.map(([k, v]) => `${k}: ${v}`), shopName && `Available at ${shopName}`, catalogUrl && `${catalogUrl}#m${m.id}`].filter(Boolean).join('\n'),
       name,
     );
 
@@ -78,6 +78,7 @@ export function CatalogItemScreen({ navigation, route }: Props) {
         <View style={[bs.card, { padding: 16, gap: 6 }]}>
           <Text style={s.name}>{name}</Text>
           <Text style={m.askingPrice ? s.price : s.noPrice}>{m.askingPrice ? inr(m.askingPrice) : 'Price: ask in shop'}</Text>
+          {!!m.catalogRemarks && <Text style={s.remarks}>{m.catalogRemarks}</Text>}
           {!!shopName && <Text style={bs.small}>{`Available at ${shopName}`}</Text>}
         </View>
         <View style={bs.card}>
@@ -100,6 +101,7 @@ export function CatalogItemScreen({ navigation, route }: Props) {
 }
 
 const s = StyleSheet.create({
+  remarks: { fontSize: 13, color: '#b45309' },
   photo: { height: 260, borderRadius: 16, backgroundColor: '#eaf0fb', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   name: { fontSize: 20, fontWeight: '700', color: colors.refInk },
   price: { fontSize: 24, fontWeight: '800', color: colors.primary },

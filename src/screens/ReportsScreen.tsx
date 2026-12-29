@@ -13,15 +13,13 @@ import { inr } from '../format';
 import { src } from '../http';
 import { showError } from '../notify';
 import { colors } from '../theme';
-import { esc, WATERMARK } from './bill/invoiceHtml';
 import LockKeyhole from '../assets/ic/lock-keyhole.svg';
 import Receipt from '../assets/ic/receipt.svg';
 import ImageIc from '../assets/ic/image.svg';
 
 type Props = NativeStackScreenProps<RootStack, 'Reports'>;
 
-const BLUE = colors.primary; // PDF heading
-const printer: { shareHtml(html: string, widthPx: number, fileName: string, pdf: boolean): Promise<string> } | undefined = NativeModules.Printer;
+const printer: { shareTablePdf(title: string, subtitle: string, headers: string[], widths: number[], rows: string[][], fileName: string): Promise<string> } | undefined = NativeModules.Printer;
 
 // Local calendar day "YYYY-MM-DD" (what the server reads as an IST day).
 export const ymd = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -30,30 +28,24 @@ const stamp = (iso: string) => {
   return `${ymd(d)} ${[d.getHours(), d.getMinutes(), d.getSeconds()].map(n => String(n).padStart(2, '0')).join(':')}`;
 };
 
-// A4 PDF of the report (Download).
-export function reportHtml(r: MobileReport, shop: string, from: string, to: string) {
+// What the Download PDF shows: title, totals line and the table (widths = column fractions, sum 1).
+export function reportTable(r: MobileReport, shop: string, from: string, to: string) {
   const sell = r.kind === 'sell';
-  const rows = r.items
-    .map(
-      (i, n) =>
-        `<tr><td>${n + 1}</td><td>${esc(i.model)}</td><td>${esc(i.serial)}</td><td>${esc(stamp(i.date))}</td><td>${esc(i.party)}</td><td class="n">${i.buy}</td><td class="n">${i.repair || ''}</td>${
-          sell ? `<td class="n">${i.sell ?? ''}</td><td class="n">${i.profit ?? ''}</td>` : ''
-        }</tr>`,
-    )
-    .join('');
-  return `<!doctype html><html><head><meta charset="utf-8"><style>
-  body{margin:0;font-family:sans-serif;color:#000;background:#fff}.a{width:794px;box-sizing:border-box;padding:36px;font-size:13px}
-  h1{margin:0;font-size:22px;color:${BLUE}}.m{color:#555;margin:4px 0 14px}.sum{display:flex;gap:30px;margin-bottom:14px;font-size:16px}
-  table{width:100%;border-collapse:collapse}th,td{border:1px solid #ccc;padding:6px;text-align:left}th{background:#eaf2ff}.n{text-align:right}
-  .wm{margin-top:20px;text-align:center;color:#999;font-size:11px}</style></head><body><div class="a">
-  <h1>${esc(shop)} - ${sell ? 'Sales' : 'Purchase'} Report</h1><div class="m">${esc(from)} to ${esc(to)}</div>
-  <div class="sum"><div><b>${r.count}</b> mobiles ${sell ? 'sold' : 'bought'}</div><div>${sell ? `Total profit: <b>${r.profit}</b>` : `Total spent: <b>${r.total}</b>`}</div>${
-    sell ? `<div>Total sales: <b>${r.total}</b></div>` : ''
-  }</div>
-  <table><tr><th>#</th><th>Model</th><th>Serial No</th><th>${sell ? 'Selling' : 'Purchase'} Date</th><th>${sell ? 'Sold To' : 'Bought From'}</th><th class="n">Buy</th><th class="n">Repair</th>${
-    sell ? '<th class="n">Sell</th><th class="n">Profit</th>' : ''
-  }</tr>${rows}</table>
-  <div class="wm">${esc(WATERMARK)}</div></div></body></html>`;
+  return {
+    title: `${shop} - ${sell ? 'Sales' : 'Purchase'} Report`,
+    subtitle: [
+      `${from} to ${to}`,
+      `${r.count} mobiles ${sell ? 'sold' : 'bought'}`,
+      `${sell ? 'Total sales' : 'Total spent'}: ${inr(r.total)}`,
+      ...(sell ? [`Total profit: ${inr(r.profit ?? 0)}`] : []),
+    ].join('  ·  '),
+    headers: ['#', 'Model', 'Serial No', sell ? 'Selling Date' : 'Purchase Date', sell ? 'Sold To' : 'Bought From', 'Buy', 'Repair', ...(sell ? ['Sell', 'Profit'] : [])],
+    widths: sell ? [0.05, 0.22, 0.1, 0.15, 0.16, 0.08, 0.08, 0.08, 0.08] : [0.05, 0.3, 0.13, 0.16, 0.2, 0.08, 0.08],
+    rows: r.items.map((i, n) => [
+      String(n + 1), i.model, i.serial || '', stamp(i.date).slice(0, 16), i.party || '', String(i.buy), i.repair ? String(i.repair) : '',
+      ...(sell ? [String(i.sell ?? ''), String(i.profit ?? '')] : []),
+    ]),
+  };
 }
 
 export function ReportsScreen({ navigation }: Props) {
@@ -92,7 +84,8 @@ export function ReportsScreen({ navigation }: Props) {
       const shop = (await getShop().catch(() => null))?.name ?? 'Mobile Fixer';
       const f = ymd(new Date(from));
       const t = ymd(new Date(to));
-      await printer!.shareHtml(reportHtml(report, shop, f, t), 794, `${kind === 'sell' ? 'Sales' : 'Purchase'} Report ${f} to ${t}`, true);
+      const p = reportTable(report, shop, f, t);
+      await printer!.shareTablePdf(p.title, p.subtitle, p.headers, p.widths, p.rows, `${kind === 'sell' ? 'Sales' : 'Purchase'} Report ${f} to ${t}`);
     } catch (e) {
       showError(e, 'Could not download');
     } finally {

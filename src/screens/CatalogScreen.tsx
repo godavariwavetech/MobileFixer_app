@@ -31,7 +31,7 @@ const ddmmyyyy = (iso: string) => {
 
 // Like the old app: the link first (WhatsApp shows it as a link with a preview), then one short line.
 // Photo caption: storage, RAM, colour, catalog price, deal id, then the link to this phone on the web catalog.
-export const phoneShareText = (i: Pick<StockItem, 'id' | 'model' | 'askingPrice' | 'memory' | 'ram' | 'color' | 'serial'>, url: string) =>
+export const phoneShareText = (i: Pick<StockItem, 'id' | 'model' | 'askingPrice' | 'catalogRemarks' | 'memory' | 'ram' | 'color' | 'serial'>, url: string) =>
   `${stockShareText(i)}\n${url}#m${i.id}`;
 
 export function CatalogScreen({ navigation }: Props) {
@@ -128,6 +128,7 @@ export function CatalogScreen({ navigation }: Props) {
                 <View style={s.photo}>{item.imageUrl ? <Image source={src(item.imageUrl)} style={StyleSheet.absoluteFill} resizeMode="cover" /> : <Device width={40} height={40} />}</View>
                 <View style={{ flex: 1, gap: 4 }}>
                   <Text style={item.askingPrice ? s.price : s.noPrice}>{item.askingPrice ? inr(item.askingPrice) : 'Ask in shop'}</Text>
+                  {!!item.catalogRemarks && <Text style={s.remarks}>{item.catalogRemarks}</Text>}
                   <Text style={s.name}>{item.model}</Text>
                   {item.serial !== '-' && <Text style={s.line}>Deal Id No : {item.serial}</Text>}
                   {!!item.color && <Text style={s.line}>Color : {item.color}</Text>}
@@ -153,6 +154,7 @@ export function CatalogScreen({ navigation }: Props) {
 }
 
 const s = StyleSheet.create({
+  remarks: { fontSize: 12, color: '#b45309' },
   shop: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 14 },
   logo: { width: 64, height: 64, borderRadius: 32, overflow: 'hidden' },
   shopName: { fontSize: 17, fontWeight: '700', color: colors.refInk },

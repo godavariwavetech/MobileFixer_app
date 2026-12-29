@@ -47,6 +47,7 @@ import { MainTabs, Tabs } from './src/MainTabs';
 import { RepairsScreen } from './src/screens/RepairsScreen';
 import { JobSheetDetailsScreen } from './src/screens/JobSheetDetailsScreen';
 import { TechnicianHomeScreen, TechnicianProfileScreen } from './src/screens/TechnicianHomeScreen';
+import { DcClaimNewScreen, DcClaimsScreen, DcDevicesScreen, DcHomeScreen, DcPlansScreen, DcRegisterScreen } from './src/screens/DamageCareScreens';
 
 export type RootStack = {
   Onboarding: undefined;
@@ -103,13 +104,19 @@ export type RootStack = {
   Profile: undefined;
   Catalog: undefined;
   CatalogItem: { id: string };
-  MWallet: { wallet?: 'rc' } | undefined;
+  MWallet: { wallet?: 'rc'; amount?: number } | undefined; // amount: prefilled top-up (Damage Care short wallet)
   ManualInvoice: undefined;
   QuickBill: undefined;
   Purchases: undefined;
   Notes: undefined;
   Customers: undefined;
   NoteEdit: { note?: Note };
+  DcHome: undefined;
+  DcPlans: undefined;
+  DcRegister: { purchaseId?: string } | undefined;
+  DcDevices: { status?: string; id?: string } | undefined;
+  DcClaims: undefined;
+  DcClaimNew: undefined;
 };
 
 const Stack = createNativeStackNavigator<RootStack>();
@@ -178,6 +185,12 @@ export default function App() {
           <Stack.Screen name="Profile" component={user?.role === 'technician' ? TechnicianProfileScreen : ProfileScreen} />
           {user?.role === 'owner' && <Stack.Group>
           <Stack.Screen name="Repairs" component={RepairsScreen} />
+          <Stack.Screen name="DcHome" component={DcHomeScreen} />
+          <Stack.Screen name="DcPlans" component={DcPlansScreen} />
+          <Stack.Screen name="DcRegister" component={DcRegisterScreen} />
+          <Stack.Screen name="DcDevices" component={DcDevicesScreen} />
+          <Stack.Screen name="DcClaims" component={DcClaimsScreen} />
+          <Stack.Screen name="DcClaimNew" component={DcClaimNewScreen} />
           <Stack.Screen name="BusinessModules" component={BusinessModulesScreen} />
           <Stack.Screen name="SalesDetails" component={SalesDetailsScreen} />
           <Stack.Screen name="Reports" component={ReportsScreen} />

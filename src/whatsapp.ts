@@ -39,14 +39,19 @@ export async function openWhatsApp(phone: string, text: string) {
 }
 
 // Success pop-up after buying phones, with "Send on WhatsApp" to message the bill to the seller.
-// autoSend: the "Send bill on WhatsApp" box was ticked, so the server sends it at once (₹1) and the pop-up only has OK.
+// autoSend: the "Send bill on WhatsApp" box was ticked, so the server sends it at once (₹1) and the pop-up says how it went.
 export function purchaseSaved(title: string, body: string, v: { phone: string; customer: string; bill: PurchaseBill; phones: Phone[]; date: string | null }, autoSend = false) {
-  if (autoSend) {
-    Alert.alert(title, `${body}\n\nBill ${v.bill.number} · ${inr(v.bill.total)}`);
-    sendAsMobileFixer(v.bill);
-    return;
-  }
-  Alert.alert(title, `${body}\n\nBill ${v.bill.number} · ${inr(v.bill.total)}`, [
+  const head = `${body}\n\nBill ${v.bill.number} · ${inr(v.bill.total)}`;
+  if (!autoSend) return sendChoices(title, head, v);
+  // One pop-up with the result: a second pop-up on top of "Mobile added" hid the failure reason (low balance, no mobile).
+  sendPurchaseWhatsapp(v.bill.id).then(
+    r => Alert.alert(title, `${head}\n\nWhatsApp bill sent to the seller. ₹${r.price} taken from your m wallet (balance ₹${r.balance}).`),
+    e => sendChoices(title, `${head}\n\nWhatsApp bill NOT sent: ${(e instanceof Error && e.message) || 'please try again.'}`, v),
+  );
+}
+
+function sendChoices(title: string, msg: string, v: { phone: string; customer: string; bill: PurchaseBill; phones: Phone[]; date: string | null }) {
+  Alert.alert(title, msg, [
     { text: 'OK', style: 'cancel' },
     {
       text: 'Send on WhatsApp',

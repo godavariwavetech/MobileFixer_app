@@ -37,7 +37,7 @@ const SELLER_DOCS: [DocKind, string][] = [
   ['sellerAadhaar', 'Aadhaar'],
 ];
 
-const NO_SALE: SellInput = { name: '', phone: '', address: '', aadhaar: '', sellingDate: null, sellingPrice: 0, paidAmount: 0, remarks: '', mode: 'Cash', downPayment: 0, financedAmount: 0, financeName: '', fileNo: '' };
+const NO_SALE: SellInput = { name: '', phone: '', address: '', aadhaar: '', sellingDate: null, sellingPrice: 0, paidAmount: 0, remarks: '', mode: 'Cash', downPayment: 0, financedAmount: 0, financeName: '', fileNo: '', inchargePerson: '' };
 
 // Returns labels of invalid seller fields (empty = can sell).
 // What the phone cost the shop: buying price plus any repair done after buying it.
@@ -222,6 +222,7 @@ export function MobileDetailsScreen({ navigation, route }: NativeStackScreenProp
             {m.showInCatalog && (
               <Field label="Catalog Price (shown to customers)" value={m.askingPrice ? String(m.askingPrice) : ''} onChangeText={t => set('askingPrice')(Number(digits(t)) || null)} keyboardType="number-pad" placeholder="₹ asking price" />
             )}
+            {m.showInCatalog && <Field label="Price Remarks (shown with the price)" value={m.catalogRemarks} onChangeText={set('catalogRemarks')} maxLength={255} placeholder="e.g. Negotiable, with box" />}
           </Section>
 
           <Section title="Bill Details">
@@ -374,6 +375,7 @@ export function MobileDetailsScreen({ navigation, route }: NativeStackScreenProp
                 {finRecv && !finPaid && <Text style={s.hint}>{m.sale ? 'Tap Update to mark the invoice fully paid.' : 'The invoice will be saved as fully paid.'}</Text>}
               </>
             )}
+            <Select label="In-Charge Person" value={sale.inchargePerson ?? ''} options={(opts?.staff ?? []).filter(s => !isJunkStaff(s))} onChange={setS('inchargePerson')} onAdd={addStaff} />
             <Field label="Remarks" value={sale.remarks} onChangeText={setS('remarks')} placeholder="Add seller remarks" multiline />
             <Text style={s.subTitle}>Seller attachments</Text>
             <Text style={s.hint}>JPG, PNG or PDF · Up to 10 MB per file</Text>

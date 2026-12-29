@@ -21,7 +21,7 @@ import Sliders from '../assets/ic/sliders.svg';
 import Question from '../assets/ic/question.svg';
 import SignOut from '../assets/ic/sign-out.svg';
 
-type Item = { label: string; Icon: typeof Users; to?: 'Customers' | 'Technicians' | 'ChatList' | 'Enquiries' | 'MWallet' | 'Notes' | 'BillDashboard' | 'RechargeHome'; rc?: boolean };
+type Item = { label: string; Icon: typeof Users; to?: 'Customers' | 'Technicians' | 'ChatList' | 'Enquiries' | 'MWallet' | 'Notes' | 'BillDashboard' | 'RechargeHome' | 'DcHome'; rc?: boolean };
 
 const SECTIONS: { title: string; items: Item[] }[] = [
   {
@@ -30,7 +30,7 @@ const SECTIONS: { title: string; items: Item[] }[] = [
       { label: 'Customers', Icon: Users, to: 'Customers' },
       { label: 'Technicians', Icon: UserIcon, to: 'Technicians' },
       { label: 'Documents', Icon: FileText },
-      { label: 'Insurance', Icon: ShieldCheck },
+      { label: 'Insurance', Icon: ShieldCheck, to: 'DcHome' },
       { label: 'Service Enquiries', Icon: Chat, to: 'Enquiries' },
       { label: 'Shop Notes', Icon: Pencil, to: 'Notes' },
     ],
