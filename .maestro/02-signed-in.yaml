@@ -1,16 +1,17 @@
-# Owner login with mobile + password, then one look at each main screen.
+# Owner login by OTP (SCREENSHOT_PASSWORD holds the test account's fixed code), then one look at each main screen.
 appId: com.mobilefixer
 ---
 - launchApp: {clearState: true}
 - extendedWaitUntil: {visible: "Skip", timeout: 90000}
 - tapOn: "Skip"
 - extendedWaitUntil: {visible: "Send OTP", timeout: 30000}
-- tapOn: "Password"
 - tapOn: "98765 43210"
 - inputText: ${PHONE}
-- tapOn: {text: "Password", below: "Mobile number"}
+- tapOn: "Send OTP"
+# The code box has focus as soon as the screen opens.
+- extendedWaitUntil: {visible: "Enter the 6-digit code", timeout: 30000}
 - inputText: ${PASSWORD}
-- tapOn: "Log in"
+- tapOn: "Verify & continue"
 # iOS may offer to save the password; the app offers an app PIN once.
 - tapOn: {text: "Not Now", optional: true}
 - tapOn: {text: "Later", optional: true}
