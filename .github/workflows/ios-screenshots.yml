@@ -12,7 +12,7 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: ios-screenshots-intel
+  group: ios-screenshots-arm
   cancel-in-progress: true
 
 permissions:
@@ -20,7 +20,7 @@ permissions:
 
 jobs:
   ipad:
-    runs-on: macos-15-intel
+    runs-on: macos-15
     timeout-minutes: 75
     env:
       LANG: en_US.UTF-8
@@ -30,6 +30,14 @@ jobs:
       MAESTRO_DRIVER_STARTUP_TIMEOUT: '240000'
     steps:
       - uses: actions/checkout@v4
+
+      # Changing only the steps in .maestro/ reuses the app built earlier.
+      - name: Restore built app
+        id: app
+        uses: actions/cache/restore@v4
+        with:
+          path: build-sim/MobileFixer.app
+          key: sim-app-${{ hashFiles('src/**', 'App.tsx', 'index.js', 'app.json', 'package-lock.json', 'ios/**', 'Gemfile') }}
 
       - uses: actions/setup-node@v4
         with:
@@ -57,11 +65,23 @@ jobs:
           xcrun simctl boot "$UDID"
 
       - name: Build for simulator
+        if: steps.app.outputs.cache-hit != 'true'
         run: |
           LOG="$RUNNER_TEMP/xcodebuild.log"
+          : > "$LOG"
+          # A line a minute, so the run page shows the build is moving.
+          (while sleep 60; do echo "$(date +%T)  $(wc -l < "$LOG") log lines: $(grep -E '^(CompileC|SwiftCompile|CompileSwift|Ld|Libtool|PhaseScriptExecution)' "$LOG" | tail -n 1 | cut -c1-120)"; done) &
+          ticker=$!
           xcodebuild build -workspace ios/MobileFixer.xcworkspace -scheme MobileFixer -configuration Release \
-            -destination "id=$UDID" -derivedDataPath "$RUNNER_TEMP/dd" CODE_SIGNING_ALLOWED=NO > "$LOG" 2>&1 \
-            || { grep -nE "error:|Undefined symbol|ld: " "$LOG" | sort -u | head -50; tail -n 40 "$LOG"; exit 1; }
+            -destination "id=$UDID" -derivedDataPath "$RUNNER_TEMP/dd" ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO > "$LOG" 2>&1 \
+            || { kill $ticker; grep -nE "error:|Undefined symbol|ld: " "$LOG" | sort -u | head -50; tail -n 40 "$LOG"; exit 1; }
+          kill $ticker
+          mkdir -p build-sim && cp -R "$RUNNER_TEMP/dd/Build/Products/Release-iphonesimulator/MobileFixer.app" build-sim/
+      - uses: actions/cache/save@v4
+        if: steps.app.outputs.cache-hit != 'true'
+        with:
+          path: build-sim/MobileFixer.app
+          key: ${{ steps.app.outputs.cache-primary-key }}
 
       - name: Install Maestro
         run: |
@@ -74,7 +94,7 @@ jobs:
           PASSWORD: ${{ secrets.SCREENSHOT_PASSWORD }}
         run: |
           xcrun simctl bootstatus "$UDID"
-          xcrun simctl install "$UDID" "$RUNNER_TEMP/dd/Build/Products/Release-iphonesimulator/MobileFixer.app"
+          xcrun simctl install "$UDID" build-sim/MobileFixer.app
           xcrun simctl status_bar "$UDID" override --time 9:41 --batteryState charged --batteryLevel 100 --wifiBars 3
           mkdir -p shots failed && cd shots
           failed=""
