@@ -6,6 +6,9 @@ test('reports: local day string and PDF table', () => {
   const t = reportTable(r, 'NINE2NINE', '2026-11-01', '2026-11-06');
   expect(t.subtitle).toContain('Total profit: ₹6,000');
   expect(t.rows[0].slice(4)).toEqual(['Asha', '12000', '', '18000', '6000']);
+  // PDF runs oldest to newest, numbered in that order.
+  const two = reportTable({ ...r, items: [r.items[0], { ...r.items[0], model: 'Older', date: '2026-11-02T08:40:03Z' }] }, 'S', 'a', 'b');
+  expect(two.rows.map(x => x.slice(0, 2))).toEqual([['1', 'Older'], ['2', 'Vivo Y39']]);
   const p = reportTable({ ...r, kind: 'purchase', profit: null }, 'S', 'a', 'b');
   expect(p.subtitle).toContain('Total spent: ₹18,000');
   expect(p.headers).not.toContain('Profit');

@@ -3,7 +3,7 @@
 // Verify Aadhaar (₹8): DigiLocker. "Create link" (free) -> the customer opens it and consents -> the app checks every
 // few seconds -> charged only when it succeeds. The link is valid for 10 minutes.
 import React, { useEffect, useRef, useState } from 'react';
-import { Alert, Linking, Share, StyleSheet, Text, View } from 'react-native';
+import { Alert, Linking, NativeModules, Share, StyleSheet, Text, View } from 'react-native';
 import { AadhaarLink, aadhaarStatus, checkMobileOtp, getMWallet, sendMobileOtp, startAadhaar } from '../api';
 import { ApiError } from '../http';
 import { showError } from '../notify';
@@ -26,6 +26,9 @@ type Props = {
 
 const mask = (kind: VerifyKind, v: string) => (kind === 'mobile' ? `+91 ${v.slice(0, 5)} ${v.slice(5)}` : `XXXX XXXX ${v.slice(-4)}`);
 const POLL_MS = 3000;
+
+// DigiLocker inside the app (Android): its last page has no way back, so we close it ourselves once the result is in.
+const webPage: { open(url: string): Promise<void>; close(): void } | undefined = NativeModules.WebPage;
 
 export function VerifySheet({ kind, value, customer, visible, onClose, onVerified, onTopUp, purpose }: Props) {
   const [wallet, setWallet] = useState<{ balance: number; price: number }>();
@@ -70,6 +73,7 @@ export function VerifySheet({ kind, value, customer, visible, onClose, onVerifie
           verifiedRef.current({ name: r.name || '', address: r.address || '' });
         } else if (r.status !== 'waiting') {
           done.current = true;
+          webPage?.close();
           setProblem(r.status === 'expired' ? 'The link expired before the customer finished. Create a new link (no charge).' : r.reason || 'Not verified.');
         }
       } catch {
@@ -78,7 +82,10 @@ export function VerifySheet({ kind, value, customer, visible, onClose, onVerifie
     };
     tick();
     const t = setInterval(tick, POLL_MS);
-    return () => clearInterval(t);
+    return () => {
+      clearInterval(t);
+      webPage?.close(); // verified, or the sheet was closed
+    };
   }, [visible, link]);
 
   const short = !!wallet && wallet.balance < wallet.price;
@@ -130,6 +137,8 @@ export function VerifySheet({ kind, value, customer, visible, onClose, onVerifie
       setBusy(false);
     }
   };
+  const inBrowser = () => Linking.openURL(link!.url).catch(e => showError(e, 'Could not open the link'));
+  const openHere = () => (webPage ? webPage.open(link!.url).catch(inBrowser) : inBrowser());
   const shareLink = () => {
     const reason = purpose || 'your verification';
     link && Share.share({ message: `Please verify your Aadhaar on DigiLocker for ${reason}. The link is valid for 10 minutes: ${link.url}` }).catch(() => {});
@@ -180,7 +189,12 @@ export function VerifySheet({ kind, value, customer, visible, onClose, onVerifie
               <Text style={s.small}>{left > 0 ? `Link valid for ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}` : 'Link expired'}</Text>
             </View>
             <Button title="Send link to customer" onPress={shareLink} style={s.btn} />
-            <Button kind="outline" title="Open here (customer uses this phone)" onPress={() => Linking.openURL(link.url).catch(e => showError(e, 'Could not open the link'))} style={s.btn} />
+            <Button kind="outline" title="Open here (customer uses this phone)" onPress={openHere} style={s.btn} />
+            {!!webPage && (
+              <Text style={s.link} onPress={inBrowser} accessibilityRole="link">
+                Page not working? Open in browser
+              </Text>
+            )}
             <Text style={s.small}>The customer logs in to DigiLocker and allows sharing. This screen updates by itself.</Text>
           </>
         )}
@@ -216,6 +230,7 @@ const s = StyleSheet.create({
   strong: { fontWeight: '700', color: colors.refInk },
   priceCard: { flexDirection: 'row', backgroundColor: '#eaf0fd', borderRadius: 12, padding: 12 },
   small: { fontSize: 12, color: colors.gray },
+  link: { fontSize: 13, fontWeight: '600', color: colors.primary, textAlign: 'center', paddingVertical: 6 },
   price: { fontSize: 18, fontWeight: '700', color: colors.refInk, marginTop: 2 },
   btn: { height: 48, borderRadius: 14 },
   wait: { backgroundColor: '#fff7e6', borderRadius: 12, padding: 12, gap: 4, alignItems: 'center' },
